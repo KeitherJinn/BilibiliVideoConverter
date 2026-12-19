@@ -1,0 +1,24 @@
+[
+  {
+    "Name": "Desktop (WPF)",
+    "Projects": [
+      {
+        "Path": "src\\BilibiliVideoConverter.Core\\BilibiliVideoConverter.Core.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "tests\\BilibiliVideoConverter.Tests\\BilibiliVideoConverter.Tests.csproj",
+        "Action": "Start"
+      }
+    ]
+  },
+  {
+    "Name": "Core (Console Tests)",
+    "Projects": [
+      {
+        "Path": "tests\\BilibiliVideoConverter.Tests\\BilibiliVideoConverter.Tests.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

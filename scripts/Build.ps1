@@ -1,7 +1,8 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([switch] $Test, [switch] $FullTest)
+param([switch] $Test, [switch] $FullTest, [switch] $ToolsOnly)
 $ErrorActionPreference = 'Stop'
+if ($ToolsOnly -and ($Test -or $FullTest)) { throw 'Use -ToolsOnly without -Test or -FullTest.' }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 Push-Location -LiteralPath $root
 try {
@@ -45,7 +46,11 @@ try {
         }
     }
     foreach ($name in $hashes.Keys) { Assert-BvcHash (Join-Path $engine $name) $hashes[$name] }
-    dotnet build 'Bilibili Video Converter.slnx' -c Release
+    if ($ToolsOnly) {
+        Write-Host "FFmpeg and FFprobe verified in $engine"
+        return
+    }
+    dotnet build 'BilibiliVideoConverter.slnx' -c Release
     if ($LASTEXITCODE) {throw 'Build failed.'}
     if ($Test -or $FullTest) {
         $modes = if ($FullTest) { @('--all-abr','--formats','--sample-rates','--large') } else { @('--basic') }
@@ -56,6 +61,6 @@ try {
     }
     dotnet publish src\BilibiliVideoConverter -c Release -r win-x64 --self-contained true -o $dist -p:DebugType=None -p:DebugSymbols=false
     if ($LASTEXITCODE) {throw 'Publish failed.'}
-    $exe = Join-Path $dist 'Bilibili Video Converter.exe'
+    $exe = Join-Path $dist 'BilibiliVideoConverter.exe'
     Get-FileHash -LiteralPath $exe -Algorithm SHA256 | Format-List Path,Hash
 } finally { Pop-Location }

@@ -9,7 +9,7 @@ public sealed partial class Scanner(Engine engine)
       [".m4s",".mp4",".mkv",".mov",".webm",".flv",".avi",".wmv",".m4v",".ts",".mts",".m2ts",".mpg",".mpeg",
        ".m4a",".mp3",".aac",".wav",".flac",".ogg",".opus",".wma",".ac3",".eac3",".ape",".aiff",".mka"];
     public static string DefaultCache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "bilibili");
-    public static string DefaultOutput => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Bilibili Video Converter");
+    public static string DefaultOutput => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "BilibiliVideoConverter");
 
     [GeneratedRegex(@"^(\d+-\d+)-\d+(?:-\d+)?$", RegexOptions.CultureInvariant)]
     private static partial Regex DashId();

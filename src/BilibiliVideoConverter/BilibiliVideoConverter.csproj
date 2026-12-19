@@ -3,12 +3,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <AssemblyName>Bilibili Video Converter</AssemblyName>
+    <AssemblyName>BilibiliVideoConverter</AssemblyName>
     <RootNamespace>BilibiliVideoConverter</RootNamespace>
-    <Product>Bilibili Video Converter</Product>
-    <Title>Bilibili Video Converter</Title>
+    <Product>BilibiliVideoConverter</Product>
+    <Title>BilibiliVideoConverter</Title>
     <ApplicationIcon>BilibiliVideoConverter.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DebugType>portable</DebugType>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -19,7 +25,11 @@
   <ItemGroup>
     <ProjectReference Include="..\BilibiliVideoConverter.Core\BilibiliVideoConverter.Core.csproj" />
     <Resource Include="BilibiliVideoConverter.ico" />
-    <Content Include="..\..\tools\ffmpeg.exe;..\..\tools\ffprobe.exe;..\..\tools\LICENSE;..\..\tools\README.txt"
-             Link="engine\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <MediaTool Include="..\..\tools\ffmpeg.exe;..\..\tools\ffprobe.exe;..\..\tools\LICENSE;..\..\tools\README.txt" />
+    <Content Include="@(MediaTool)" Link="engine\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CheckMediaTools" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('%(MediaTool.FullPath)')"
+           Text="Missing %(MediaTool.Filename)%(MediaTool.Extension). Run pwsh -File .\scripts\Build.ps1 -ToolsOnly from the repository root, then rebuild." />
+  </Target>
 </Project>

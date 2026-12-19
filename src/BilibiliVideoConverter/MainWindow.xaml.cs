@@ -456,10 +456,10 @@ public partial class MainWindow : Window
         else SystemCommands.MaximizeWindow(this);
     }
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
-    private void Alert(string text) => MessageBox.Show(this, text, "Bilibili Video Converter", MessageBoxButton.OK, MessageBoxImage.Information);
+    private void Alert(string text) => MessageBox.Show(this, text, "BilibiliVideoConverter", MessageBoxButton.OK, MessageBoxImage.Information);
     private void Detail(object sender, RoutedEventArgs e) => ShowInfo("任务详情", _detail);
     private void Help(object sender, RoutedEventArgs e) => ShowInfo("使用说明", $"""
-Bilibili Video Converter   ·   1.0
+BilibiliVideoConverter   ·   1.0
 
 1   添加素材
 启动时会自动扫描当前 B 站缓存目录。F5 可重新扫描。点击「添加素材」可修改缓存位置、选择本地视频（Ctrl+O）或整个文件夹（Ctrl+I）。也可以直接拖入文件。请选择已下载完成、可正常读取的本地媒体。

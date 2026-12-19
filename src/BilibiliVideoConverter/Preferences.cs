@@ -8,16 +8,23 @@ internal sealed class Preferences
 {
     public string Cache { get; set; } = Scanner.DefaultCache;
     public ExportSettings Export { get; set; } = new(Scanner.DefaultOutput);
-    private static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Bilibili Video Converter", "settings.json");
+    private const string PreviousName = "Bilibili Video Converter";
+    private static readonly string LocalData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly string FileName = Path.Combine(LocalData, "BilibiliVideoConverter", "settings.json");
 
     public static Preferences Load()
     {
         try
         {
-            if (!File.Exists(FileName)) return new();
-            var pref = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FileName));
+            // Read older installations once. Save only to the new path and never move any media.
+            bool legacy = !File.Exists(FileName);
+            string path = legacy ? Path.Combine(LocalData, PreviousName, "settings.json") : FileName;
+            if (!File.Exists(path)) return new();
+            var pref = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path));
             if (pref?.Export is null || string.IsNullOrWhiteSpace(pref.Cache) || !Path.IsPathFullyQualified(pref.Cache)) return new();
+            string previousDefault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), PreviousName);
+            if (legacy && string.Equals(pref.Export.Directory, previousDefault, StringComparison.OrdinalIgnoreCase))
+                pref.Export = pref.Export with { Directory = Scanner.DefaultOutput };
             pref.Export.Validate();
             return pref;
         }

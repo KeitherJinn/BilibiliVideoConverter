@@ -1,16 +1,24 @@
-# Bilibili Video Converter 1.0 验证记录
+# BilibiliVideoConverter 1.0 验证记录
 
-2026-12-19，在本机 Windows x64、.NET SDK 10.0.401、FFmpeg/FFprobe 9.1 essentials 上完成。Release 构建无警告或错误。最终单文件程序大小 145,379,505 字节。
+2026-12-19，在 Windows x64 上使用 FFmpeg/FFprobe 9.1 essentials 测试。项目面向 .NET 10。初次验证使用 .NET SDK 10.0.401，更名后的构建和复测使用 .NET SDK 11.0.101。
+
+## 更名后的复测
+
+- Debug 和 Release 均构建成功。Visual Studio 2026 自带的 MSBuild 18.13.2 也成功构建了三个 Debug 项目。控制台 Debug 程序通过 92 项基础检查。
+- 两个 Debug 启动项目的 Core 调试符号一致。已核对 DLL 和 PDB 的标识、源文件校验值，以及 `Scanner.cs` 第 68 行、`Exporter.cs` 第 44 行和 `Engine.cs` 第 81 行的调试序列点。未在 IDE 内实测断点命中。
+- 启动新版单文件程序，确认窗口名称、默认导出目录与两条缓存的自动识别结果。内置 FFmpeg 和 FFprobe 解包后的 SHA-256 与构建输入一致。
+- 用 Release 控制台程序重新导出两条真实缓存，19 项检查全部通过。两份 MP4、两份 MP3 均能完整解码，文件名及 SHA-256 与更名前的导出结果逐一相同，四个原始 M4S 文件的 SHA-256 均未变。
+- 新的 `dist\BilibiliVideoConverter.exe` 为 145,472,300 字节。发布时 .NET 11 SDK 对 `IncludeAllContentForSelfExtract` 给出 NETSDK1244 兼容性警告。当前打包方式需要将媒体工具一并解包到磁盘，已验证本机可以正常启动。
 
 **EXE SHA-256**
 
 ```text
-EDF7F6AE31498753FABC6F90661A1ACF538DB910D07FCF149939AEFBD55ED324
+7A2DDD3B318B5FE75655E9B2C1AA65E2F8FF3ADFC1BD40B43B53F81033CD8E5D
 ```
 
 ## 本机 B 站缓存
 
-通过桌面程序自动扫描两条已下载的缓存，各选一对 M4S，按 `videoInfo.json` 的标题命名。用默认设置执行两轮双格式导出。第二轮的 MP4/MP3 成对添加了相同的编号。比较两轮成品和独立测试程序的文件哈希，四组均相同，验证后清理了测试副本。四个原始 M4S 文件的 SHA-256 与开始前一致。
+初次验证时，通过桌面程序自动扫描两条已下载的缓存，各选一对 M4S，按 `videoInfo.json` 的标题命名。用默认设置执行两轮双格式导出。第二轮的 MP4/MP3 成对添加了相同的编号。比较两轮成品和独立测试程序的文件哈希，四组均相同，验证后清理了测试副本。四个原始 M4S 文件的 SHA-256 与开始前一致。
 
 | 样本 | MP4 视频 | MP4 音轨 | MP3 成品 |
 |---|---|---|---|
@@ -26,7 +34,7 @@ EDF7F6AE31498753FABC6F90661A1ACF538DB910D07FCF149939AEFBD55ED324
 | F1 画面 | `8fb4829a1bef237c495fa6d61ca0a65de145684011f2125f4d347b1d775a946e` |
 | F1 音频 | `1286e705ce56831c5ba720880c253bddbf0a67d7e5624e30780158c542f9f050` |
 
-## 合成样本与异常场景
+## 初次验证的合成样本与异常场景
 
 | 范围 | 实测结果 |
 |---|---|
