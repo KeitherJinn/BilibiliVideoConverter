@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BilibiliVideoConverter.Core/BilibiliVideoConverter.Core.csproj" />
+    <Project Path="src/BilibiliVideoConverter/BilibiliVideoConverter.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BilibiliVideoConverter.Tests/BilibiliVideoConverter.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+work/
+dist/
+tools/
+*.user
+*.suo
+*.log
+TestResults/
+*.m4s
+*.mp4
+*.mp3
