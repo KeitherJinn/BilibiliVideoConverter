@@ -1,26 +1,26 @@
 <Window x:Class="BilibiliVideoConverter.EditWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Style="{StaticResource WindowBase}" Background="White"
- Title="名称与轨道" WindowStartupLocation="CenterOwner" Width="580" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False">
+ Title="{DynamicResource Ui.TitleTracks}" WindowStartupLocation="CenterOwner" Width="580" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False">
  <StackPanel Margin="25">
   <DockPanel>
-   <TextBlock Text="导出名称" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0"/>
-   <Button Style="{StaticResource Plain}" Content="还原标题" HorizontalAlignment="Right" Click="RestoreTitle" Foreground="{StaticResource Accent}"/>
+   <TextBlock Text="{DynamicResource Ui.ExportName}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0"/>
+   <Button Style="{StaticResource Plain}" Content="{DynamicResource Ui.RestoreTitle}" HorizontalAlignment="Right" Click="RestoreTitle" Foreground="{DynamicResource Accent}"/>
   </DockPanel>
   <TextBox x:Name="TitleBox" TextChanged="PreviewName" MaxLength="512" Margin="0,4,0,0"/>
   <TextBlock x:Name="Preview" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" Margin="0,7,0,16"/>
-  <TextBlock Text="视频轨道" Style="{StaticResource Label}"/>
-  <ComboBox x:Name="VideoTracks" AutomationProperties.Name="视频轨道" Margin="0,0,0,16"/>
-  <TextBlock Text="音频轨道" Style="{StaticResource Label}"/>
-  <ComboBox x:Name="AudioTracks" AutomationProperties.Name="音频轨道"/>
-  <Border Background="{StaticResource Wash}" CornerRadius="8" Padding="13" Margin="0,18,0,0">
+  <TextBlock Text="{DynamicResource Ui.VideoTrack}" Style="{StaticResource Label}"/>
+  <ComboBox x:Name="VideoTracks" AutomationProperties.Name="{DynamicResource Ui.VideoTrack}" Margin="0,0,0,16"/>
+  <TextBlock Text="{DynamicResource Ui.AudioTrack}" Style="{StaticResource Label}"/>
+  <ComboBox x:Name="AudioTracks" AutomationProperties.Name="{DynamicResource Ui.AudioTrack}"/>
+  <Border Background="{DynamicResource Wash}" CornerRadius="8" Padding="13" Margin="0,18,0,0">
    <StackPanel>
-    <TextBlock Text="源文件位置" Style="{StaticResource Label}"/>
+    <TextBlock Text="{DynamicResource Ui.SourcePath}" Style="{StaticResource Label}"/>
     <TextBlock x:Name="SourcePath" Style="{StaticResource Small}" TextWrapping="Wrap" MaxHeight="56"/>
    </StackPanel>
   </Border>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-   <Button Content="取消" Width="82" IsCancel="True" Margin="0,0,10,0"/>
-   <Button Style="{StaticResource Primary}" Content="确定" Width="93" Height="38" IsDefault="True" Click="Save"/>
+   <Button Content="{DynamicResource Ui.Cancel}" Width="82" IsCancel="True" Margin="0,0,10,0"/>
+   <Button Style="{StaticResource Primary}" Content="{DynamicResource Ui.Confirm}" Width="93" Height="38" IsDefault="True" Click="Save"/>
   </StackPanel>
  </StackPanel>
 </Window>

@@ -3,11 +3,7 @@
     "Name": "Desktop (WPF)",
     "Projects": [
       {
-        "Path": "src\\BilibiliVideoConverter.Core\\BilibiliVideoConverter.Core.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "tests\\BilibiliVideoConverter.Tests\\BilibiliVideoConverter.Tests.csproj",
+        "Path": "src\\BilibiliVideoConverter\\BilibiliVideoConverter.csproj",
         "Action": "Start"
       }
     ]

@@ -8,26 +8,35 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Win32;
 using BilibiliVideoConverter.Core;
+using static BilibiliVideoConverter.Core.MediaText;
 
 namespace BilibiliVideoConverter;
 
 public partial class MainWindow : Window
 {
-    private readonly Preferences _prefs = Preferences.Load();
+    private readonly Preferences _prefs;
     private readonly ObservableCollection<QueueRow> _rows = [];
     private readonly Engine _engine = new(Path.Combine(AppContext.BaseDirectory, "engine"));
     private CancellationTokenSource? _running;
     private bool _ready, _closing, _bulk, _exporting;
     private string _detail = "";
+    private (string Zh, string En) _summary = ("本地处理，文件不会上传", "Files stay on this device");
     private int _lastVideo;
     private string _output = Scanner.DefaultOutput;
     private static Visibility Vis(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
-    private OutputKind Kind => Both.IsChecked == true ? OutputKind.Both : Mp4.IsChecked == true ? OutputKind.Mp4 : OutputKind.Mp3;
+    private OutputKind Kind => Both.IsChecked == true ? OutputKind.Both : VideoOnly.IsChecked == true ? OutputKind.Video : OutputKind.Audio;
     private bool Busy => _running != null;
 
-    public MainWindow()
+    public MainWindow() : this(Preferences.Load()) { }
+
+    internal MainWindow(Preferences preferences)
     {
+        _prefs = preferences;
+        Appearance.ApplyTheme(_prefs.BlueTheme);
+        Appearance.ApplyLanguage(_prefs.English);
         InitializeComponent();
+        LanguageBox.SelectedIndex = _prefs.English ? 1 : 0;
+        ShowSource();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 18);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 18);
         StateChanged += (_, _) =>
@@ -38,9 +47,54 @@ public partial class MainWindow : Window
         };
         QueueList.ItemsSource = _rows;
         AudioRate.ItemsSource = ExportSettings.StandardRates.Select(x => $"{x} kbps").ToArray();
-        AudioQuality.ItemsSource = Enumerable.Range(0, 10).Select(x => x == 0 ? "V0  ·  最高" : "V" + x).ToArray();
+        RefreshOptionLabels();
         Apply(_prefs.Export);
         UpdateList();
+    }
+
+    private void AppearanceChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_ready || Busy) return;
+        if (sender == ThemeBox)
+        {
+            _prefs.BlueTheme = ThemeBox.SelectedIndex == 1;
+            Appearance.ApplyTheme(_prefs.BlueTheme);
+        }
+        else
+        {
+            _prefs.English = LanguageBox.SelectedIndex == 1;
+            Appearance.ApplyLanguage(_prefs.English);
+            RefreshOptionLabels();
+            foreach (var row in _rows) row.RefreshText();
+            RefreshSettings();
+            UpdateList();
+            Status.Text = Pick(_summary.Zh, _summary.En);
+            Status.ToolTip = Status.Text;
+        }
+        SaveSettings();
+    }
+
+    private sealed record ThemeOption(string Name, string Color);
+
+    private void RefreshOptionLabels()
+    {
+        bool ready = _ready;
+        _ready = false;
+        ThemeBox.ItemsSource = new[]
+        {
+            new ThemeOption((string)FindResource("Ui.Pink"), "#F46691"),
+            new ThemeOption((string)FindResource("Ui.Blue"), "#00A1D6")
+        };
+        ThemeBox.SelectedIndex = _prefs.BlueTheme ? 1 : 0;
+        // The popup lives outside the window's visual tree.
+        FileMenuItem.Header = FindResource("Ui.AddFiles");
+        FolderMenuItem.Header = FindResource("Ui.AddFolder");
+        SourceMenuItem.Header = FindResource("Ui.ChangeSource");
+        int index = AudioQuality.SelectedIndex;
+        AudioQuality.ItemsSource = Enumerable.Range(0, 10)
+            .Select(x => x == 0 ? Pick("V0  ·  最高", "V0  ·  Best") : "V" + x).ToArray();
+        AudioQuality.SelectedIndex = Math.Max(0, index);
+        _ready = ready;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs args)
@@ -48,97 +102,7 @@ public partial class MainWindow : Window
         var paths = Environment.GetCommandLineArgs().Skip(1).Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
         if (paths.Length > 0) await Scan(paths);
         else if (Directory.Exists(_prefs.Cache)) await Scan([_prefs.Cache], true);
-        else StatusLine("请添加素材，或选择 B 站缓存文件夹");
-    }
-
-    private void Apply(ExportSettings spec)
-    {
-        _ready = false;
-        Both.IsChecked = spec.Kind == OutputKind.Both;
-        Mp4.IsChecked = spec.Kind == OutputKind.Mp4;
-        Mp3.IsChecked = spec.Kind == OutputKind.Mp3;
-        AudioModeBox.SelectedIndex = (int)spec.Mp3Mode;
-        AudioRate.SelectedIndex = spec.Mp3Mode == AudioMode.Cbr ? Math.Max(0, Array.IndexOf(ExportSettings.StandardRates, spec.Mp3Value)) : 0;
-        AudioQuality.SelectedIndex = spec.Mp3Mode == AudioMode.Vbr ? Math.Clamp(spec.Mp3Value, 0, 9) : 0;
-        AbrValue.Text = spec.Mp3Mode == AudioMode.Abr ? spec.Mp3Value.ToString() : "256";
-        _lastVideo = VideoModeBox.SelectedIndex = (int)spec.Mp4Mode;
-        VideoValue.Text = spec.VideoValue.ToString();
-        AacModeBox.SelectedIndex = spec.AacKbps == 0 ? 0 : 1;
-        AacValue.Text = spec.AacKbps == 0 ? "320" : spec.AacKbps.ToString();
-        SetFolder(spec.Directory);
-        _ready = true;
-        RefreshSettings();
-    }
-
-    private static int Numeric(TextBox box, string label)
-    {
-        if (int.TryParse(box.Text, out int n) && n >= 0) return n;
-        throw new ArgumentException($"请输入正确的{label}。");
-    }
-
-    private ExportSettings GetSettings()
-    {
-        var audio = (AudioMode)AudioModeBox.SelectedIndex;
-        var video = (VideoMode)VideoModeBox.SelectedIndex;
-        int value = audio switch
-        {
-            AudioMode.Cbr => ExportSettings.StandardRates[AudioRate.SelectedIndex],
-            AudioMode.Vbr => AudioQuality.SelectedIndex,
-            _ => Kind != OutputKind.Mp4 ? Numeric(AbrValue, "平均码率") : 256
-        };
-        int quality = Kind == OutputKind.Mp3 || video == VideoMode.Original ? (video == VideoMode.Bitrate ? 8000 : 18) : Numeric(VideoValue, "视频参数");
-        int aac = Kind != OutputKind.Mp3 && AacModeBox.SelectedIndex == 1 ? Numeric(AacValue, "AAC 码率") : 0;
-        if (Kind != OutputKind.Mp3 && AacModeBox.SelectedIndex == 1 && aac == 0) throw new ArgumentException("AAC 目标码率不能为 0。");
-        var result = new ExportSettings(_output, Kind, audio, value, video, quality, aac);
-        result.Validate();
-        return result;
-    }
-
-    private void SaveSettings()
-    {
-        try { _prefs.Export = GetSettings(); }
-        catch (ArgumentException) { _prefs.Export = _prefs.Export with { Directory = _output }; }
-        _prefs.Save();
-    }
-
-    private void OptionsChanged(object sender, RoutedEventArgs e)
-    {
-        if (!_ready) return;
-        if (_lastVideo != VideoModeBox.SelectedIndex)
-        {
-            _lastVideo = VideoModeBox.SelectedIndex;
-            VideoValue.Text = _lastVideo == 2 ? "8000" : "18";
-        }
-        RefreshSettings();
-        UpdateList();
-    }
-
-    private void RefreshSettings()
-    {
-        VideoPanel.Visibility = Vis(Kind != OutputKind.Mp3);
-        VideoExtra.Visibility = Vis(_lastVideo > 0);
-        VideoUnit.Text = _lastVideo == 1 ? "CRF  (0 – 51)" : "kbps";
-        AacExtra.Visibility = Vis(AacModeBox.SelectedIndex == 1);
-        AudioPanel.Visibility = Vis(Kind != OutputKind.Mp4);
-        var mode = (AudioMode)AudioModeBox.SelectedIndex;
-        AudioRate.Visibility = Vis(mode == AudioMode.Cbr);
-        AudioQuality.Visibility = Vis(mode == AudioMode.Vbr);
-        AbrExtra.Visibility = Vis(mode == AudioMode.Abr);
-        var hints = new List<string>();
-        if (Kind != OutputKind.Mp3 && _lastVideo == 1) hints.Add("CRF 越低画质越高，建议 18。");
-        if (Kind != OutputKind.Mp3 && _lastVideo == 2) hints.Add("目标码率按内容浮动，分辨率保持不变。");
-        if (Kind == OutputKind.Mp4 && _lastVideo == 0) hints.Add("兼容轨道直接复制，其他轨道转为 H.264 或 AAC。");
-        if (Kind != OutputKind.Mp3 && AacModeBox.SelectedIndex == 1) hints.Add("AAC 上限取决于音轨采样率和声道数。");
-        if (Kind != OutputKind.Mp4)
-            hints.Add(mode switch
-            {
-                AudioMode.Abr => "输入 8–320 kbps 的整数，实际均值随内容变化。",
-                AudioMode.Vbr => "V0 音质最高，V9 文件最小。码率随内容变化。",
-                _ when AudioRate.SelectedIndex >= 0 && ExportSettings.StandardRates[AudioRate.SelectedIndex] is 8 or 16 or 24 or 144 =>
-                    "该档位会自动匹配较低的采样率。",
-                _ => "MP3 为有损编码，建议保留高码率。"
-            });
-        Hint.Text = string.Join(" ", hints);
+        else StatusLine("请添加素材，或选择 B 站源目录", "Add media or choose your Bilibili source folder");
     }
 
     private void UpdateList()
@@ -149,7 +113,7 @@ public partial class MainWindow : Window
         Count.Text = total.ToString();
         SelectAll.IsChecked = chosen.Length == 0 ? false : chosen.Length == total ? true : null;
         ListTools.IsEnabled = total > 0 && !Busy;
-        Summary.Text = $"已选 {chosen.Length} 项    ·    {Names.Bytes(chosen.Sum(r => r.Item.Size))}";
+        Summary.Text = Pick($"已选 {chosen.Length} 项", $"{chosen.Length} selected") + $"    ·    {Names.Bytes(chosen.Sum(r => r.Item.Size))}";
         EmptyInfo.Visibility = Vis(total == 0 && !Busy);
         DropButton.Height = total == 0 ? 150 : 70;
         ExportButton.IsEnabled = Busy || chosen.Length > 0;
@@ -158,27 +122,52 @@ public partial class MainWindow : Window
             int unusable = 0;
             ExportSettings opts;
             try { opts = GetSettings(); }
-            catch (ArgumentException) { opts = new ExportSettings(_output, Kind); }
-            var notes = new HashSet<string>();
-            foreach (var row in chosen)
+            catch (ArgumentException ex)
             {
-                if (Exporter.Problem(row.Choice, opts) is { } problem) { notes.Add(problem); unusable++; }
-                else if (Exporter.Note(row.Choice, opts) is { Length: > 0 } note) notes.Add(note);
+                CompatibilityBox.Visibility = Visibility.Visible;
+                Compatibility.Text = ex.Message;
+                ExportButton.ToolTip = ex.Message;
+                ExportButton.IsEnabled = false;
+                ExportText.Text = Pick("需调整导出设置", "Check export settings");
+                System.Windows.Automation.AutomationProperties.SetName(ExportButton, ExportText.Text);
+                return;
             }
-            CompatibilityBox.Visibility = Vis(notes.Count > 0);
-            Compatibility.Text = string.Join("\n", notes.Take(3));
-            if (unusable > 0) Compatibility.Text = $"{unusable} 项无法按当前格式导出。\n" + Compatibility.Text;
-            ExportButton.IsEnabled = chosen.Length > unusable;
-            string verb = chosen.Length > 0 && chosen.All(r => r.Status == "已完成") ? "再次导出" : "开始导出";
-            ExportText.Text = chosen.Length == 0 ? "开始导出" : $"{verb}  ({chosen.Length})";
+            var problems = new HashSet<string>();
+            var notes = new HashSet<string>();
+            foreach (var row in _rows)
+            {
+                var preview = Exporter.Preview(row.Choice, opts);
+                row.SetPreview(preview.Formats, row.Selected ? preview.Problem : null);
+                if (!row.Selected) continue;
+                if (preview.Problem is { } problem) { problems.Add(problem); unusable++; }
+                else if (preview.Note.Length > 0) notes.Add(preview.Note);
+            }
+            bool blocked = opts.StrictLossless && unusable > 0;
+            CompatibilityBox.Visibility = Vis(notes.Count + problems.Count > 0);
+            Compatibility.Text = string.Join("\n", problems.Concat(notes).Take(3));
+            if (unusable > 0)
+            {
+                string reason = blocked ? Pick($"严格无损已拦截 {unusable} 项。请调整设置或取消勾选。", $"Strict lossless blocked {unusable}. Change settings or deselect these items.")
+                    : Pick($"当前格式将跳过 {unusable} 项。", $"{unusable} will be skipped.");
+                Compatibility.Text = reason + "\n" + Compatibility.Text;
+            }
+            ExportButton.IsEnabled = !blocked && chosen.Length > unusable;
+            string verb = chosen.Length > 0 && chosen.All(r => r.State == JobState.Completed)
+                ? Pick("再次导出", "Export again") : Pick("开始导出", "Export");
+            if (blocked || (chosen.Length > 0 && chosen.Length == unusable)) verb = Pick("需调整导出设置", "Check export settings");
+            ExportText.Text = chosen.Length <= unusable || blocked ? verb : $"{verb}  ({chosen.Length - unusable})";
+            ExportButton.ToolTip = unusable > 0 ? Compatibility.Text : null;
             ExportGlyph.Text = "\uE896";
             System.Windows.Automation.AutomationProperties.SetName(ExportButton, verb);
         }
     }
 
-    private void StatusLine(string text, string detail = "", string icon = "\uE72E")
+    private void StatusLine(string zh, string en, string detail = "", string icon = "\uE72E")
     {
-        StatusIcon.Text = icon; Status.Text = text; Status.ToolTip = text;
+        _summary = (zh, en);
+        StatusIcon.Text = icon;
+        Status.Text = Pick(zh, en);
+        Status.ToolTip = Status.Text;
         _detail = detail;
         MoreStatus.Visibility = Vis(detail.Length > 0);
     }
@@ -187,20 +176,22 @@ public partial class MainWindow : Window
     {
         _running = new CancellationTokenSource();
         _exporting = export;
+        AppearancePicker.IsEnabled = SourceLocation.IsEnabled = OutputPanel.IsEnabled = false;
         Actions.IsEnabled = ListTools.IsEnabled = QueueList.IsEnabled = SettingsPanel.IsEnabled = ResetButton.IsEnabled = DragArea.IsEnabled = false;
         EmptyInfo.Visibility = Visibility.Collapsed;
         Bar.Visibility = Visibility.Visible;
         Bar.Value = 0; Bar.IsIndeterminate = !export;
         ExportButton.IsEnabled = true; ExportGlyph.Text = "\uE71A";
-        ExportText.Text = export ? "取消导出" : "停止扫描";
+        ExportText.Text = export ? Pick("取消导出", "Cancel export") : Pick("停止扫描", "Stop scan");
         System.Windows.Automation.AutomationProperties.SetName(ExportButton, ExportText.Text);
-        StatusLine(export ? "正在准备导出" : "正在查找媒体文件…", "", "\uE895");
+        StatusLine(export ? "正在准备导出" : "正在查找媒体文件…", export ? "Preparing export" : "Looking for media…", icon: "\uE895");
         return _running.Token;
     }
 
     private void Finish()
     {
         _running?.Dispose(); _running = null;
+        AppearancePicker.IsEnabled = SourceLocation.IsEnabled = OutputPanel.IsEnabled = true;
         Actions.IsEnabled = QueueList.IsEnabled = SettingsPanel.IsEnabled = ResetButton.IsEnabled = DragArea.IsEnabled = true;
         Bar.IsIndeterminate = false; Bar.Visibility = Visibility.Collapsed;
         UpdateList();
@@ -212,28 +203,40 @@ public partial class MainWindow : Window
         row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(QueueRow.Selected)) UpdateList(); };
     }
 
-    private async Task Scan(string[] paths, bool refreshCache = false)
+    internal async Task Scan(string[] paths, bool refreshCache = false)
     {
         if (Busy) return;
         var ct = Begin(false);
         try
         {
-            var progress = new Progress<string>(s => { if (Busy && !ct.IsCancellationRequested) StatusLine(s, "", "\uE721"); });
+            var progress = new Progress<string>(s => { if (Busy && !ct.IsCancellationRequested) StatusLine(s, s, icon: "\uE721"); });
             var result = await Task.Run(() => new Scanner(_engine).ScanAsync(paths, ct, progress), ct);
             ct.ThrowIfCancellationRequested();
             if (refreshCache)
             {
-                var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths[0])) + Path.DirectorySeparatorChar;
+                // Commit the folder only after a successful scan. Manual imports survive source changes.
+                if (!Directory.Exists(paths[0]))
+                {
+                    StatusLine("源目录不可用，请重新选择", "Source folder unavailable. Choose another folder.", paths[0], "\uE7BA");
+                    return;
+                }
                 var fresh = result.Items.Select(m => m.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var stale in _rows.Where(r => r.Item.Source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !fresh.Contains(r.Item.Key)).ToList())
+                foreach (var stale in _rows.Where(r => r.FromSource && !fresh.Contains(r.Item.Key)).ToList())
                     _rows.Remove(stale);
+                if (!string.Equals(_prefs.Cache, paths[0], StringComparison.OrdinalIgnoreCase))
+                {
+                    _prefs.Cache = paths[0];
+                    ShowSource();
+                    SaveSettings();
+                }
             }
             var seen = _rows.ToDictionary(r => r.Item.Key, r => r, StringComparer.OrdinalIgnoreCase);
             int added = 0;
             foreach (var item in result.Items)
             {
-                var row = new QueueRow(item);
-                if (seen.TryGetValue(item.Key, out var old))
+                seen.TryGetValue(item.Key, out var old);
+                var row = new QueueRow(item, refreshCache && old?.FromSource != false);
+                if (old != null)
                 {
                     if (!refreshCache) continue;
                     row.Selected = old.Selected;
@@ -244,14 +247,19 @@ public partial class MainWindow : Window
                 }
                 else { BindRow(row); _rows.Add(row); added++; }
             }
-            string msg = result.Items.Count == 0 ? "未找到可用的媒体文件" : refreshCache ? $"已识别 {result.Items.Count} 项  ·  仅在本机处理" :
-                added == 0 ? "所选文件已在队列中" : $"已添加 {added} 项  ·  仅在本机处理";
-            if (result.Issues.Count > 0)
-                StatusLine(msg + $"  ·  {result.Issues.Count} 项提示", string.Join("\n\n", result.Issues.Select(i => i.Path + "\n" + i.Description)), "\uE7BA");
-            else StatusLine(msg);
+            int found = result.Items.Count;
+            (string zh, string en) = found == 0 ? ("未找到可用的媒体文件", "No supported media found")
+                : refreshCache ? ($"已识别 {found} 项  ·  仅在本机处理", $"Found {found}  ·  All processing is local")
+                : added == 0 ? ("所选文件已在队列中", "Already in the queue")
+                : ($"已添加 {added} 项  ·  仅在本机处理", $"Added {added}  ·  All processing is local");
+            int issues = result.Issues.Count;
+            if (issues > 0)
+                StatusLine(zh + $"  ·  {issues} 项提示", en + $"  ·  Alerts: {issues}",
+                    string.Join("\n\n", result.Issues.Select(i => i.Path + "\n" + i.Description)), "\uE7BA");
+            else StatusLine(zh, en);
         }
-        catch (OperationCanceledException) { StatusLine("已停止扫描"); }
-        catch (Exception ex) { StatusLine("扫描失败，请查看详情", ex.Message, "\uE7BA"); }
+        catch (OperationCanceledException) { StatusLine("已停止扫描", "Scan stopped"); }
+        catch (Exception ex) { StatusLine("扫描失败，请查看详情", "Scan failed. See details.", ex.Message, "\uE7BA"); }
         finally { Finish(); }
     }
 
@@ -260,7 +268,7 @@ public partial class MainWindow : Window
         if (Busy)
         {
             ExportButton.IsEnabled = false;
-            ExportText.Text = "正在停止…";
+            ExportText.Text = Pick("正在停止…", "Stopping…");
             _running!.Cancel(); return;
         }
         var pending = _rows.Where(r => r.Selected).ToList();
@@ -269,21 +277,23 @@ public partial class MainWindow : Window
         try { spec = GetSettings(); }
         catch (ArgumentException ex) { Alert(ex.Message); return; }
         var rejected = pending.Where(row => Exporter.Problem(row.Choice, spec) != null).ToList();
+        if (spec.StrictLossless && rejected.Count > 0) { UpdateList(); return; }
         if (rejected.Count > 0)
         {
             foreach (var row in rejected)
-                row.SetState("已跳过", "#A65E13", Exporter.Problem(row.Choice, spec)!);
+                row.SetState(JobState.Skipped, "#A65E13", Exporter.Problem(row.Choice, spec)!);
             pending.RemoveAll(rejected.Contains);
             if (pending.Count == 0) return;
         }
         SaveSettings();
         var token = Begin(true);
-        var details = rejected.Select(row => $"{row.Name}\n已跳过 · {row.Extra}").ToList();
+        var details = rejected.Select(row => $"{row.Name}\n{row.Status} · {row.Extra}").ToList();
         int done = 0, failed = 0, created = 0;
-        foreach (var r in pending) r.SetState("等待中");
+        foreach (var r in pending) r.SetState(JobState.Waiting);
         try
         {
             var exporter = new Exporter(_engine);
+            string accent = FindResource("Accent").ToString()!;
             for (int index = 0; index < pending.Count; index++)
             {
                 if (token.IsCancellationRequested) break;
@@ -291,42 +301,52 @@ public partial class MainWindow : Window
                 var task = row.Choice;
                 var current = index;
                 bool active = true;
-                row.SetState("准备中", "#D63568");
-                StatusLine($"正在导出 {index + 1} / {pending.Count}    {task.Name}", "", "\uE896");
+                row.SetState(JobState.Preparing, accent);
+                StatusLine($"正在导出 {index + 1} / {pending.Count}    {task.Name}",
+                    $"Exporting {index + 1} / {pending.Count}    {task.Name}", icon: "\uE896");
                 try
                 {
                     var progress = new Progress<ExportProgress>(p =>
                     {
                         if (!active || !Busy || token.IsCancellationRequested) return;
                         Bar.Value = (current + p.Fraction) / pending.Count * 100;
-                        row.SetState($"{p.Stage}   {p.Fraction:P0}", "#D63568");
+                        row.SetState(JobState.Exporting, accent, $"{p.Stage}   {p.Fraction:P0}");
                     });
                     var result = await Task.Run(() => exporter.ExportAsync(task, spec, token, progress), token);
-                    var paths = new[] { result.Mp4, result.Mp3 }.OfType<string>().ToArray();
-                    created += paths.Length;
-                    string text = string.Join(Environment.NewLine, paths);
-                    if (result.Note.Length > 0) text += "\n" + result.Note;
-                    details.Add(text);
-                    row.SetState("已完成", "#047D65", text);
+                    created += result.Files.Count;
+                    details.Add(ReportText.Format(result));
+                    row.SetState(JobState.Completed, "#047D65");
+                    row.SetReport(result);
                     done++;
                 }
-                catch (OperationCanceledException) { row.SetState("已取消"); break; }
+                catch (OperationCanceledException) { row.SetState(JobState.Canceled); break; }
                 catch (Exception ex)
                 {
                     failed++;
-                    row.SetState("导出失败 · 查看详情", "#C3314A", ex.Message);
+                    row.SetState(JobState.Failed, "#C3314A", ex.Message);
                     details.Add(task.Name + "\n" + ex.Message);
+                    if (spec.StrictLossless) break;
                 }
                 finally { active = false; }
             }
         }
         finally
         {
-            foreach (var r in pending.Where(r => r.Status == "等待中")) r.SetState("待导出");
+            int remaining = pending.Count(r => r.State == JobState.Waiting);
+            foreach (var r in pending.Where(r => r.State == JobState.Waiting)) r.SetState(JobState.Ready);
             string text = token.IsCancellationRequested ? $"已停止  ·  完成 {done} 项" :
                 failed > 0 ? $"完成 {done} 项  ·  失败 {failed} 项" : $"导出完成  ·  已保存 {created} 个文件";
             if (rejected.Count > 0) text += $"  ·  跳过 {rejected.Count} 项";
-            StatusLine(text, string.Join("\n\n", details), failed > 0 || rejected.Count > 0 ? "\uE7BA" : "\uE73E");
+            string en = token.IsCancellationRequested ? $"Stopped  ·  Completed {done}" :
+                failed > 0 ? $"Completed {done}  ·  Failed {failed}" : $"Export complete  ·  Files saved: {created}";
+            if (rejected.Count > 0) en += $"  ·  Skipped {rejected.Count}";
+            if (remaining > 0) { text += $"  ·  未开始 {remaining} 项"; en += $"  ·  Not started {remaining}"; }
+            if (done > 0 && spec.CheckHashes && failed == 0 && !token.IsCancellationRequested)
+            {
+                text += "  ·  已逐轨校验";
+                en += "  ·  Tracks checked";
+            }
+            StatusLine(text, en, string.Join("\n\n", details), failed > 0 || rejected.Count > 0 ? "\uE7BA" : "\uE73E");
             Finish();
         }
     }
@@ -341,7 +361,22 @@ public partial class MainWindow : Window
     private void ClearAll(object sender, RoutedEventArgs e)
     {
         if (Busy) return;
-        _rows.Clear(); UpdateList(); StatusLine("已清空队列，源文件与导出结果均保留");
+        _rows.Clear(); UpdateList(); StatusLine("已清空队列，源文件与导出结果均保留", "Queue cleared. All files were kept.");
+    }
+    private void OpenReport(object sender, RoutedEventArgs e)
+    {
+        if (!Busy && sender is Button { DataContext: QueueRow { HasReport: true } row })
+        {
+            var dialog = new ReportWindow(row, _engine) { Owner = this };
+            dialog.ShowDialog();
+            if (!dialog.CheckedFiles) return;
+            string details = ReportText.Format(row.Report!);
+            if (row.CheckError is { } reason)
+                StatusLine($"复核失败  ·  {row.Name}", $"Recheck failed  ·  {row.Name}",
+                    reason + "\n\n" + Pick("上次结果", "Previous results") + "\n" + details, "\uE7BA");
+            else
+                StatusLine($"复核通过  ·  {row.Name}", $"Verified  ·  {row.Name}", details, "\uE73E");
+        }
     }
     private void Edit(object sender, RoutedEventArgs e)
     {
@@ -355,7 +390,7 @@ public partial class MainWindow : Window
     {
         if (!Busy && sender is Button { DataContext: QueueRow row })
         {
-            _rows.Remove(row); UpdateList(); StatusLine("已从队列移除 1 项");
+            _rows.Remove(row); UpdateList(); StatusLine("已从队列移除 1 项", "Removed one item from the queue");
         }
     }
     private void ImportMenu(object sender, RoutedEventArgs e)
@@ -367,7 +402,7 @@ public partial class MainWindow : Window
     private async void AddFiles(object sender, RoutedEventArgs e)
     {
         if (Busy) return;
-        var dialog = new OpenFileDialog { Title = "选择视频或音频", Multiselect = true, Filter = "媒体文件|" + string.Join(';', Scanner.Extensions.Select(ext => "*" + ext)) + "|所有文件|*.*" };
+        var dialog = new OpenFileDialog { Title = Pick("选择视频或音频", "Select video or audio files"), Multiselect = true, Filter = Pick("媒体文件|", "Media files|") + string.Join(';', Scanner.Extensions.Select(ext => "*" + ext)) + Pick("|所有文件|*.*", "|All files|*.*") };
         if (dialog.ShowDialog(this) == true) await Scan(dialog.FileNames);
     }
     private string? Folder(string title, string location)
@@ -377,16 +412,12 @@ public partial class MainWindow : Window
     }
     private async void AddFolder(object sender, RoutedEventArgs e)
     {
-        if (!Busy && Folder("添加媒体文件夹", _prefs.Cache) is { } path) await Scan([path]);
+        if (!Busy && Folder(Pick("添加媒体文件夹", "Add a media folder"), _prefs.Cache) is { } path) await Scan([path]);
     }
     private async void ChangeCache(object sender, RoutedEventArgs e)
     {
-        if (!Busy && Folder("选择 B 站缓存根目录", _prefs.Cache) is { } path)
-        {
-            _prefs.Cache = path;
-            SaveSettings();
+        if (!Busy && Folder(Pick("选择 B 站源目录", "Choose Bilibili source folder"), _prefs.Cache) is { } path)
             await Scan([path], true);
-        }
     }
     private async void Rescan(object sender, RoutedEventArgs e)
     {
@@ -394,7 +425,13 @@ public partial class MainWindow : Window
         if (!Directory.Exists(_prefs.Cache)) { ChangeCache(sender, e); return; }
         await Scan([_prefs.Cache], true);
     }
-    private void SetFolder(string path)
+    private void ShowSource()
+    {
+        SourceSummary.Text = _prefs.Cache;
+        SourceLocation.ToolTip = _prefs.Cache;
+    }
+
+    internal void SetFolder(string path)
     {
         _output = path;
         OutputLocation.ToolTip = path;
@@ -405,7 +442,7 @@ public partial class MainWindow : Window
     }
     private void ChooseOutput(object sender, RoutedEventArgs e)
     {
-        if (Folder("选择保存位置", _output) is not { } path) return;
+        if (Busy || Folder(Pick("选择保存位置", "Choose output folder"), _output) is not { } path) return;
         SetFolder(path);
         SaveSettings();
     }
@@ -433,7 +470,7 @@ public partial class MainWindow : Window
     {
         if (!Busy) { SaveSettings(); return; }
         e.Cancel = true;
-        if (_exporting && MessageBox.Show(this, "停止当前导出并关闭？已完成的文件会保留。", "正在导出", MessageBoxButton.YesNo,
+        if (_exporting && MessageBox.Show(this, Pick("停止当前导出并关闭？已完成的文件会保留。", "Stop exporting and close? Completed files will be kept."), Pick("正在导出", "Exporting"), MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (!Busy) { e.Cancel = false; SaveSettings(); return; }
         _closing = true;
@@ -457,24 +494,67 @@ public partial class MainWindow : Window
     }
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
     private void Alert(string text) => MessageBox.Show(this, text, "BilibiliVideoConverter", MessageBoxButton.OK, MessageBoxImage.Information);
-    private void Detail(object sender, RoutedEventArgs e) => ShowInfo("任务详情", _detail);
-    private void Help(object sender, RoutedEventArgs e) => ShowInfo("使用说明", $"""
-BilibiliVideoConverter   ·   1.0
+    private void Detail(object sender, RoutedEventArgs e) => ShowInfo(Pick("任务详情", "Job details"), _detail);
+    private void Help(object sender, RoutedEventArgs e) => ShowInfo(Pick("使用说明", "Help"), English ? $"""
+BilibiliVideoConverter   ·   1.1
 
-1   添加素材
-启动时会自动扫描当前 B 站缓存目录。F5 可重新扫描。点击「添加素材」可修改缓存位置、选择本地视频（Ctrl+O）或整个文件夹（Ctrl+I）。也可以直接拖入文件。请选择已下载完成、可正常读取的本地媒体。
+1   Choose folders and appearance
+Select the Bilibili source path above the queue to choose your offline video folder. The app scans it on startup and when you press F5. Changing folders refreshes automatic entries and keeps manually added media. Under Save to, select the output path or folder icon to choose a destination.
 
-当前缓存目录
+Bilibili source
 {_prefs.Cache}
 
+Save to
+{_output}
+
+Use the top bar to choose Blossom pink or Sky blue and English or Simplified Chinese. Your choices are saved. The controls are available when no scan or export is running.
+
+2   Add and review media
+Drop files or folders into the queue, or use Ctrl+O for files and Ctrl+I for a folder. Use the pencil to edit a title or pick tracks. Titles come from cache metadata, embedded titles or file names. Video includes the selected soundtrack. Audio exports a separate audio file. Both produces one of each.
+
+3   Pick a format and quality
+MP4 copies compatible tracks and converts others to H.264 or AAC. Expand MP4 settings for CRF or bitrate controls. MKV always copies the selected tracks.
+Original audio chooses a compatible extension. M4A copies AAC or ALAC. Choose FLAC or ALAC (.m4a) for lossless compression, or WAV for uncompressed PCM. Conversion cannot restore audio detail that the source has lost.
+MP3 includes the full soundtrack, including speech. Choose a standard CBR rate, V0–V9 for VBR, or any whole number from 8 to 320 kbps for ABR. Some rates require resampling. Surround sound is mixed down to stereo. MP3 is lossy.
+
+4   Strict lossless and verification
+Strict lossless requires direct copying and SHA-256 comparisons. It switches MP3 to Original audio when enabled. If a selection needs encoding, change the format or deselect the item before starting. A failure stops the batch and keeps earlier completed files.
+Report shows whether encoded data or PCM at the target precision matched. For MP3, H.264 and AAC encodes, the app decodes the result and records an output hash only. Verify again checks the saved files. Copy report before rescanning or closing.
+
+5   Export
+Press Ctrl+Enter. Open folder shows the results. Matching pairs use the same name and existing files are preserved. Canceling removes temporary output for the current item.
+
+Use only media you have permission to process. All processing is local. The app does not access your account.
+FFmpeg and FFprobe 9.1 are from Gyan’s Windows essentials build.
+Bundled license
+{Path.Combine(AppContext.BaseDirectory, "engine", "LICENSE")}
+""" : $"""
+BilibiliVideoConverter   ·   1.1
+
+1   添加素材
+点击队列上方的「B 站源目录」选择已下载视频所在的文件夹，启动时自动扫描，F5 可重新扫描。更换目录时会更新自动加入的项目，保留手动添加的素材。用 Ctrl+O 添加文件，Ctrl+I 添加文件夹，也可以直接拖入。点击右侧「保存位置」下的路径或文件夹图标，可单独更改导出目录。
+
+B 站源目录
+{_prefs.Cache}
+
+保存位置
+{_output}
+
+在顶栏可以切换樱花粉或天空蓝，以及简体中文或英文。选项会自动保存。扫描和导出期间会暂时停用这些控件。
+
 2   确认名称和轨道
-点击每条视频右侧的铅笔，可修改名称或选择音视频轨。优先使用缓存标题，其次是媒体标题和文件名。只有音频时选择 MP3，只有画面时可导出无声 MP4。
+点击每条视频右侧的铅笔，可修改名称或选择音视频轨。优先使用缓存标题，其次是媒体标题和文件名。「视频文件」会包含所选音轨，「音频文件」仅保存独立音频。「同时导出」可分别选择两种文件的格式。
 
 3   选择格式和质量
-MP4 默认直接复制兼容轨道，保留原始画面与音质。不兼容的轨道转为 H.264 或 AAC。重新编码可选 CRF（越小画质越高）或自定目标码率。实际平均码率受编码器和内容影响。
+MP4 默认直接复制兼容轨道，保留原始画面与音质。不兼容的轨道转为 H.264 或 AAC。重新编码可选 CRF（越小画质越高）或自定目标码率。展开「MP4 编码设置」可调整参数。MKV 只直接封装。
+「原始音轨」按编码自动选择后缀，M4A 仅复制 AAC 或 ALAC。FLAC、ALAC（.m4a）可无损压缩目标精度的采样，WAV 保存未压缩 PCM。无法恢复源素材已丢失的音质。
 MP3 会提取完整音轨，包含人声。CBR 可选择 8–320 kbps 的标准档位。VBR 可选 V0–V9。ABR 可输入 8–320 之间的整数。部分码率需调整采样率，多声道会混为双声道。MP3 是有损格式，无法提高源音质。
 
-4   开始导出
+4   严格无损与逐轨校验
+开启严格无损模式时，MP3 选项会切到「原始音轨」。只复制所选轨道，强制比对 SHA-256。如需转码，请先换格式或取消勾选不兼容的项目。导出中遇到失败会停止队列，已完成的项目保留。
+点击每项的「校验报告」查看参考值和输出值。直接复制核对编码数据，转为 FLAC、ALAC、WAV 时核对目标精度的 PCM。MP3、H.264、AAC 转码会完整解码检查并记录成品哈希。可点击「重新校验」复核已保存的文件。需留档请在重扫或关闭前复制报告。
+
+5   开始导出
 Ctrl+Enter 开始。完成后点击「打开文件夹」。同名文件自动编号，双格式会使用同一名称。取消只清理当前任务的临时文件。
 
 本软件仅在本地处理文件，不访问账号。请仅处理有权使用的内容。

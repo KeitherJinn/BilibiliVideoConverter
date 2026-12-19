@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using BilibiliVideoConverter.Core;
+using static BilibiliVideoConverter.Core.MediaText;
 
 namespace BilibiliVideoConverter;
 
@@ -19,14 +20,14 @@ public partial class EditWindow : Window
     }
     private static void Bind(ComboBox box, IReadOnlyList<Track> tracks, int index)
     {
-        box.ItemsSource = tracks.Count > 0 ? tracks.Select((t, i) => $"{i + 1}    {t.Display}").ToArray() : ["无"];
+        box.ItemsSource = tracks.Count > 0 ? tracks.Select((t, i) => $"{i + 1}    {t.Display}").ToArray() : [Pick("无", "None")];
         box.IsEnabled = tracks.Count > 1;
         box.SelectedIndex = index;
         box.ToolTip = string.Join("\n", tracks.Select((t, i) => $"{i + 1}   {t.Display}"));
     }
     private void PreviewName(object sender, TextChangedEventArgs args)
     {
-        if (Preview != null) Preview.Text = "文件名预览   " + Names.Clean(TitleBox.Text);
+        if (Preview != null) Preview.Text = Pick("文件名预览   ", "File name   ") + Names.Clean(TitleBox.Text);
     }
     private void RestoreTitle(object sender, RoutedEventArgs args) => TitleBox.Text = _row.Item.Title;
     private void Save(object sender, RoutedEventArgs args)

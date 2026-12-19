@@ -62,7 +62,58 @@ async Task VerifyReal(string cache, string dest)
         await Ffmpeg("-i", r.Mp4!, "-i", r.Mp3!, "-map", "0:v", "-map", "0:a", "-map", "1:a", "-f", "null", "-");
         Console.WriteLine($"PASS {r.Mp4} {mp4.Tracks[0].Duration:0.000}s / {mp4.Tracks[1].Duration:0.000}s, hashes identical");
         Console.WriteLine($"PASS {r.Mp3} {mp3.Tracks[0].Duration:0.000}s {mp3.Tracks[0].Display}, both fully decoded");
+        Check(r.Verified && r.TrackCount == 3 && !r.StrictLossless, "automatic desktop checks");
+        var hashes = Hashes(before).Select(line => line.Split(',').Last().Trim()).ToArray();
+        Check(r.Files[0].Tracks.Select(t => t.OutputHash).SequenceEqual(hashes), "reported stream hashes agree with independent FFmpeg run");
+        Check(r.Files[1].Tracks.Single() is { SourceHash: null, OutputHash.Length: 64, Track.Method: Transfer.Encode }, "MP3 fingerprint only");
+        var copy = new ExportSettings(dest, Sound: AudioFormat.Original, StrictLossless: true, VerifyHashes: false);
+        foreach (VideoFormat format in Enum.GetValues<VideoFormat>())
+        {
+            var spec = copy with { Container = format };
+            if (format == VideoFormat.Mkv && a.Codec is "aac" or "alac") spec = spec with { Sound = AudioFormat.M4a };
+            var pair = await exporter.ExportAsync(choice, spec);
+            var movie = pair.Files[0];
+            var extracted = pair.Files[1];
+            Check(pair.Verified && pair.StrictLossless && pair.TrackCount == 3, "strict checks cannot be turned off");
+            Check(Path.GetExtension(movie.Path) == "." + format.ToString().ToLowerInvariant(), "container extension");
+            Check(Path.GetFileNameWithoutExtension(movie.Path) == Path.GetFileNameWithoutExtension(extracted.Path), "strict pair names");
+            Check(movie.Tracks.Select(t => t.OutputHash).SequenceEqual(hashes) && extracted.Tracks.Single().OutputHash == hashes[1], "strict copy hashes");
+            Check(pair.Files.SelectMany(f => f.Tracks).All(t => t.Track.Method == Transfer.Copy && t.SourceHash == t.OutputHash), "only direct copying");
+            await Ffmpeg("-i", movie.Path, "-i", extracted.Path, "-map", "0:v", "-map", "0:a", "-map", "1:a", "-f", "null", "-");
+            var checkedAgain = await exporter.RecheckAsync(pair);
+            Check(checkedAgain.Verified, "recheck of committed files");
+            Console.WriteLine($"PASS strict {format} + {Path.GetExtension(extracted.Path)} · 3 streams match · rechecked and decoded");
+        }
+        foreach (var sound in new[] { AudioFormat.Flac, AudioFormat.Wav, AudioFormat.Alac })
+        {
+            var spec = new ExportSettings(dest, OutputKind.Audio, Sound: sound);
+            var audioResult = await exporter.ExportAsync(choice, spec);
+            var saved = audioResult.Files.Single();
+            var check = saved.Tracks.Single();
+            var probe = await engine.ProbeAsync(saved.Path, default);
+            var stream = probe.Tracks.Single();
+            Check(probe.Title == item.Title, "audio title " + sound);
+            Check(audioResult.Verified && check.OutputHash == check.SourceHash && check.OutputHash?.Length == 64, "audio check " + sound);
+            Check(stream.SampleRate == a.SampleRate && stream.Channels == a.Channels, "audio format " + sound);
+            string digest = await Ffmpeg("-i", saved.Path, "-map", "0:a", "-c:a", check.Track.PcmCodec ?? "copy", "-f", "hash", "-hash", "sha256", "-");
+            Check(digest.Contains(check.OutputHash!, StringComparison.OrdinalIgnoreCase), "independent full audio hash " + sound);
+            await Ffmpeg("-i", saved.Path, "-map", "0:a", "-f", "null", "-");
+            Console.WriteLine($"PASS {sound} {stream.Codec} {stream.Bits} bits · {check.Track.Method} {check.Track.PcmCodec} {check.OutputHash}");
+        }
+        if (a.Codec == "aac")
+        {
+            foreach (var sound in new[] { AudioFormat.Flac, AudioFormat.Wav, AudioFormat.Alac, AudioFormat.Mp3 })
+                Check(Exporter.Problem(choice, copy with { Sound = sound }) != null, $"strict rejected AAC to {sound}");
+        }
     }
+}
+
+if (args is ["--lossless"])
+{
+    Console.WriteLine(work);
+    await LosslessTests.Run(engine, work, Ffmpeg, Check);
+    Console.WriteLine($"PASS {tests} checks");
+    return;
 }
 
 if (args is ["--sample-rates"])
@@ -78,7 +129,7 @@ if (args is ["--sample-rates"])
         {
             try
             {
-                var spec = new ExportSettings(work, OutputKind.Mp3, AudioMode.Cbr, kbps);
+                var spec = new ExportSettings(work, OutputKind.Audio, AudioMode.Cbr, kbps);
                 var res = await exporter.ExportAsync(audio with { Title = $"{hz}-{kbps}" }, spec);
                 var stream = (await engine.ProbeAsync(res.Mp3!, default)).Tracks.Single();
                 Check(stream.Bitrate == kbps * 1000 && stream.SampleRate == spec.SampleRate(hz), "sample rate or bitrate");
@@ -180,7 +231,7 @@ var scan1 = await scanner.ScanAsync([file, file]);
 var main = scan1.Items.Single();
 Check(main.Audios.Count == 2 && main.Title == title, "metadata");
 var selection = new Selection(main);
-var settings = new ExportSettings(work, OutputKind.Mp3);
+var settings = new ExportSettings(work, OutputKind.Audio);
 async Task Rate(AudioMode mode, int rate)
 {
     var result = await exporter.ExportAsync(selection with { Title = mode.ToString() + rate }, settings with { Mp3Mode = mode, Mp3Value = rate });
@@ -200,7 +251,7 @@ var target = Path.Combine(work, "输出");
 var original = new ExportSettings(target);
 var first = await exporter.ExportAsync(selection with { AudioIndex = 1 }, original);
 Check(ExportSettings.MaxAac(selection.Audio!) == 576, "48 kHz stereo AAC limit");
-var bounded = await exporter.ExportAsync(selection with { Title = "AAC ceiling" }, original with { Kind = OutputKind.Mp4, AacKbps = 900 });
+var bounded = await exporter.ExportAsync(selection with { Title = "AAC ceiling" }, original with { Kind = OutputKind.Video, AacKbps = 900 });
 Check(bounded.Note.Contains("576") && bounded.Mp3 == null, "AAC bitrate guidance");
 Check((await engine.ProbeAsync(bounded.Mp4!, default)).Tracks[1].SampleRate == 48000, "AAC sample rate");
 Check((await engine.ProbeAsync(first.Mp4!, default)).Tracks.Last().SampleRate == 44100, "track selection");
@@ -208,7 +259,7 @@ Check(Path.GetFileNameWithoutExtension(first.Mp4) == Names.Clean(title), "saniti
 Check((await engine.ProbeAsync(first.Mp3!, default)).Title == title, "ID3 title");
 var second = await exporter.ExportAsync(selection, original with { Mp4Mode = VideoMode.Quality, VideoValue = 18, AacKbps = 256 });
 Check(second.Mp4!.EndsWith(" (2).mp4") && second.Mp3!.EndsWith(" (2).mp3"), "pair collision");
-var third = await exporter.ExportAsync(selection, original with { Kind = OutputKind.Mp4, Mp4Mode = VideoMode.Bitrate, VideoValue = 1500 });
+var third = await exporter.ExportAsync(selection, original with { Kind = OutputKind.Video, Mp4Mode = VideoMode.Bitrate, VideoValue = 1500 });
 Check(third.Mp4!.EndsWith(" (3).mp4") && third.Mp3 is null, "MP4 only");
 Check((await engine.ProbeAsync(third.Mp4, default)).Tracks.First().Codec == "h264", "mp4 encoder");
 
@@ -224,8 +275,26 @@ File.WriteAllText(Path.Combine(raw, ".videoInfo"), JsonSerializer.Serialize(new 
 var testCache = (await scanner.ScanAsync([af])).Items.Single();
 Check(testCache.Title == "中文 / 标题 🎶 - P2 第二段", "part title");
 Check(testCache.Videos.Single().File.Prefix == 0 && testCache.Audios.Single().File.Prefix == 9, "offset");
-var fromCache = await exporter.ExportAsync(new(testCache), original);
-Check((await engine.ProbeAsync(fromCache.Mp4!, default)).Title == testCache.Title, "cache title");
+Check(testCache.Audios.Single().Display.Contains("2 声道"), "default language");
+try
+{
+    MediaText.English = true;
+    var englishScan = await Task.Run(() => scanner.ScanAsync([raw, Path.Combine(raw, ".videoInfo")]));
+    Check(englishScan.Issues.Single().Description == "Unsupported file type.", "English scan issue on worker thread");
+    var englishItem = englishScan.Items.Single();
+    Check(englishItem.Title == testCache.Title && englishItem.FileStem == testCache.FileStem, "stable title and file name across languages");
+    Check(testCache.Audios.Single().Display.Contains("2 channels"), "relocalize existing track");
+    var silentChoice = new Selection(englishItem, AudioIndex: -1);
+    Check(Exporter.Problem(silentChoice, original) == "MP3 export requires an audio track.", "English error");
+    Check(Exporter.Note(silentChoice, original) == "Silent video", "English compatibility note");
+    var stages = new ExportStages();
+    var fromCache = await exporter.ExportAsync(new(englishItem), original, progress: stages);
+    Check(stages.Names.SetEquals(["Exporting MP4 and MP3", "Checking tracks and duration", "Verifying 1/3", "Verifying 2/3", "Verifying 3/3", "Done"]), "English export progress");
+    Check((await engine.ProbeAsync(fromCache.Mp4!, default)).Title == testCache.Title, "cache title");
+    Check(Path.GetFileNameWithoutExtension(fromCache.Mp4) == testCache.FileStem, "unchanged Chinese filename in English mode");
+}
+finally { MediaText.English = false; }
+Check(testCache.Audios.Single().Display.Contains("2 声道"), "restore Chinese track display");
 Check(File.ReadAllBytes(af).AsSpan(9).SequenceEqual(origBytes), "source unchanged");
 File.WriteAllText(Path.Combine(raw, "videoInfo.json"), "{\"status\":\"downloading\",\"title\":\"test\"}");
 Check((await scanner.ScanAsync([raw])).Items.Count == 0, "incomplete cache");
@@ -243,7 +312,7 @@ var audioFile = await exporter.ExportAsync(new(singleAudio, Title: "audio only")
 Check((await engine.ProbeAsync(audioFile.Mp3!, default)).Tracks.Single().Bitrate == 128000, "audio-only conversion");
 var noAudio = selection with { AudioIndex = -1 };
 Check(Exporter.Problem(noAudio, original) != null, "reject MP3 when silent");
-var silent = await exporter.ExportAsync(noAudio, original with { Kind = OutputKind.Mp4 });
+var silent = await exporter.ExportAsync(noAudio, original with { Kind = OutputKind.Video });
 Check((await engine.ProbeAsync(silent.Mp4!, default)).Tracks.Single().Video, "video only");
 using var stop = new CancellationTokenSource();
 var beforeCancel = Directory.GetFiles(target).Length;
@@ -272,6 +341,12 @@ Console.WriteLine($"PASS {tests} checks");
 sealed class StopImmediately(CancellationTokenSource source) : IProgress<ExportProgress>
 {
     public void Report(ExportProgress value) => source.Cancel();
+}
+
+sealed class ExportStages : IProgress<ExportProgress>
+{
+    public HashSet<string> Names { get; } = [];
+    public void Report(ExportProgress value) => Names.Add(value.Stage);
 }
 
 sealed class StopOnProgress(CancellationTokenSource source) : IProgress<ExportProgress>

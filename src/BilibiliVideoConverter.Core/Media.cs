@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace BilibiliVideoConverter.Core;
 
-public enum OutputKind { Both, Mp4, Mp3 }
+// Keep the numeric keys of the 1.0 preferences (Both, MP4, MP3).
+public enum OutputKind { Both = 0, Video = 1, Audio = 2 }
+public enum VideoFormat { Mp4, Mkv }
+public enum AudioFormat { Mp3, Original, M4a, Flac, Wav, Alac }
 public enum AudioMode { Cbr, Vbr, Abr }
 public enum VideoMode { Original, Quality, Bitrate }
 
@@ -11,30 +15,37 @@ public sealed record ExportSettings(
     string Directory, OutputKind Kind = OutputKind.Both,
     AudioMode Mp3Mode = AudioMode.Cbr, int Mp3Value = 320,
     VideoMode Mp4Mode = VideoMode.Original, int VideoValue = 18,
-    int AacKbps = 0)
+    int AacKbps = 0, VideoFormat Container = VideoFormat.Mp4,
+    AudioFormat Sound = AudioFormat.Mp3, bool StrictLossless = false, bool VerifyHashes = true)
 {
-    public bool WantsMp4 => Kind != OutputKind.Mp3;
-    public bool WantsMp3 => Kind != OutputKind.Mp4;
+    [JsonIgnore] public bool WantsVideo => Kind != OutputKind.Audio;
+    [JsonIgnore] public bool WantsAudio => Kind != OutputKind.Video;
+    [JsonIgnore] public bool WantsMp4 => WantsVideo && Container == VideoFormat.Mp4;
+    [JsonIgnore] public bool EncodesMp3 => WantsAudio && Sound == AudioFormat.Mp3 && !StrictLossless;
+    [JsonIgnore] public bool CheckHashes => StrictLossless || VerifyHashes;
     public static readonly int[] StandardRates = [320, 256, 224, 192, 160, 144, 128, 112, 96, 80, 64, 56, 48, 40, 32, 24, 16, 8];
 
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Directory) || !Path.IsPathFullyQualified(Directory))
-            throw new ArgumentException("请选择完整的输出文件夹路径。");
-        if (!Enum.IsDefined(Kind) || !Enum.IsDefined(Mp3Mode) || !Enum.IsDefined(Mp4Mode))
-            throw new ArgumentException("导出选项无效，请重新选择。");
-        if (WantsMp3 && Mp3Mode == AudioMode.Cbr && !StandardRates.Contains(Mp3Value))
-            throw new ArgumentException("请选择标准的 MP3 固定码率。");
-        if (WantsMp3 && Mp3Mode == AudioMode.Abr && Mp3Value is < 8 or > 320)
-            throw new ArgumentException("MP3 平均码率需在 8 到 320 kbps 之间。");
-        if (WantsMp3 && Mp3Mode == AudioMode.Vbr && Mp3Value is < 0 or > 9)
-            throw new ArgumentException("MP3 音质等级需在 V0 到 V9 之间。");
+            throw new ArgumentException(MediaText.Pick("请选择完整的输出文件夹路径。", "Specify a full path for the output folder."));
+        if (!Enum.IsDefined(Kind) || !Enum.IsDefined(Mp3Mode) || !Enum.IsDefined(Mp4Mode) ||
+            !Enum.IsDefined(Container) || !Enum.IsDefined(Sound))
+            throw new ArgumentException(MediaText.Pick("导出选项无效，请重新选择。", "Invalid export settings. Check your selections."));
+        if (EncodesMp3 && Mp3Mode == AudioMode.Cbr && !StandardRates.Contains(Mp3Value))
+            throw new ArgumentException(MediaText.Pick("请选择标准的 MP3 固定码率。", "Select a standard MP3 constant bitrate."));
+        if (EncodesMp3 && Mp3Mode == AudioMode.Abr && Mp3Value is < 8 or > 320)
+            throw new ArgumentException(MediaText.Pick("MP3 平均码率需在 8 到 320 kbps 之间。", "Set the average MP3 bitrate between 8 and 320 kbps."));
+        if (EncodesMp3 && Mp3Mode == AudioMode.Vbr && Mp3Value is < 0 or > 9)
+            throw new ArgumentException(MediaText.Pick("MP3 音质等级需在 V0 到 V9 之间。", "Select an MP3 quality level from V0 to V9."));
         if (WantsMp4 && Mp4Mode == VideoMode.Quality && VideoValue is < 0 or > 51)
-            throw new ArgumentException("H.264 的 CRF 范围为 0 到 51。");
+            throw new ArgumentException(MediaText.Pick("H.264 的 CRF 范围为 0 到 51。", "Set the H.264 CRF between 0 and 51."));
         if (WantsMp4 && Mp4Mode == VideoMode.Bitrate && VideoValue is < 1 or > 2_000_000)
-            throw new ArgumentException("请输入 1 到 2,000,000 kbps 的视频目标码率。");
+            throw new ArgumentException(MediaText.Pick("请输入 1 到 2,000,000 kbps 的视频目标码率。",
+                "Enter a video target bitrate between 1 and 2,000,000 kbps."));
         if (WantsMp4 && AacKbps is < 0 or > 4608)
-            throw new ArgumentException("请选择保留原音轨，或输入 1 到 4608 kbps 的 AAC 目标码率。");
+            throw new ArgumentException(MediaText.Pick("请选择保留原音轨，或输入 1 到 4608 kbps 的 AAC 目标码率。",
+                "Keep the original audio track or enter an AAC target bitrate between 1 and 4,608 kbps."));
     }
 
     // Native AAC-LC accepts 6144 bits per channel per 1024 samples.
@@ -66,8 +77,8 @@ public sealed record MediaFile(string Path, long Size, long Modified, int Prefix
     public static MediaFile Open(string path)
     {
         var info = new FileInfo(path);
-        if (!info.Exists) throw new FileNotFoundException("找不到源文件，请重新扫描。", path);
-        if (info.Length == 0) throw new InvalidDataException("文件为空，请等待下载完成。");
+        if (!info.Exists) throw new FileNotFoundException(MediaText.Pick("找不到源文件，请重新扫描。", "Source file not found. Scan again."), path);
+        if (info.Length == 0) throw new InvalidDataException(MediaText.Pick("文件为空，请等待下载完成。", "The file is empty. Wait for the download to finish."));
         int offset = 0;
         if (info.Extension.Equals(".m4s", StringComparison.OrdinalIgnoreCase))
         {
@@ -92,12 +103,13 @@ public sealed record MediaFile(string Path, long Size, long Modified, int Prefix
     {
         var f = new FileInfo(Path);
         if (!f.Exists || f.Length != Size || f.LastWriteTimeUtc.Ticks != Modified)
-            throw new IOException("源文件已移动或发生变化，请重新扫描。");
+            throw new IOException(MediaText.Pick("源文件已移动或发生变化，请重新扫描。", "The source file has moved or changed. Scan again."));
     }
 }
 
 public sealed record Track(MediaFile File, int Index, bool Video, string Codec, double Duration, long Bitrate,
-    int Width, int Height, double Fps, int SampleRate, int Channels, string Language, string Label, bool Default)
+    int Width, int Height, double Fps, int SampleRate, int Channels, string Language, string Label, bool Default,
+    string SampleFormat = "", int Bits = 0, string ChannelLayout = "")
 {
     public string CodecName => Codec switch
     {
@@ -113,7 +125,7 @@ public sealed record Track(MediaFile File, int Index, bool Video, string Codec, 
             string language = Language is "" or "und" ? "" : $"  ·  {Language}";
             string label = string.IsNullOrWhiteSpace(Label) ? "" : $"  ·  {Label}";
             return Video ? $"{Width} × {Height}  ·  {CodecName}  ·  {Fps:0.##} fps{rate}"
-                : $"{CodecName}  ·  {SampleRate / 1000d:0.##} kHz  ·  {Channels} 声道{rate}{language}{label}";
+                : $"{CodecName}  ·  {SampleRate / 1000d:0.##} kHz  ·  {Channels} {MediaText.Pick("声道", Channels == 1 ? "channel" : "channels")}{rate}{language}{label}";
         }
     }
 }
@@ -134,7 +146,6 @@ public sealed record Selection(MediaItem Item, int VideoIndex = 0, int AudioInde
     public string Name => string.IsNullOrWhiteSpace(Title) ? Item.Title : Names.Title(Title);
 }
 public sealed record ExportProgress(double Fraction, string Stage);
-public sealed record ExportResult(string? Mp4, string? Mp3, string Note);
 public sealed record ScanIssue(string Path, string Description);
 public sealed record ScanResult(List<MediaItem> Items, List<ScanIssue> Issues);
 

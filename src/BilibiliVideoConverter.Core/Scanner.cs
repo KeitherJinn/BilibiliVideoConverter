@@ -34,7 +34,7 @@ public sealed partial class Scanner(Engine engine)
                 foreach (var f in files.Where(f => GroupKey(f) == GroupKey(root))) yield return f;
             }
             else if (Extensions.Contains(Path.GetExtension(root), StringComparer.OrdinalIgnoreCase)) yield return root;
-            else issues.Add(new(root, "文件类型不支持。"));
+            else issues.Add(new(root, MediaText.Pick("文件类型不支持。", "Unsupported file type.")));
             yield break;
         }
         var dirs = new Stack<string>();
@@ -80,11 +80,12 @@ public sealed partial class Scanner(Engine engine)
             bool cache = IsSegment(path);
             string dir = Path.GetDirectoryName(path)!;
             string source = cache ? dir : path;
-            progress?.Report($"正在识别  {++current} / {groups.Length}    {Path.GetFileName(source)}");
+            progress?.Report($"{MediaText.Pick("正在识别", "Scanning")}  {++current} / {groups.Length}    {Path.GetFileName(source)}");
             var meta = cache ? ReadCacheInfo(dir) : new Info("", "", 0);
             if (meta.Status is "downloading" or "pending" or "paused" or "failed" or "waiting")
             {
-                issues.Add(new(dir, "缓存还没有下载完成，已跳过。")); continue;
+                issues.Add(new(dir, MediaText.Pick("缓存还没有下载完成，已跳过。", "Skipped an incomplete download.")));
+                continue;
             }
             var tracks = new List<Track>();
             string title = meta.Name;
@@ -110,7 +111,8 @@ public sealed partial class Scanner(Engine engine)
             if (title.Length == 0) title = Names.Title(cache ? Path.GetFileName(dir) : Path.GetFileNameWithoutExtension(path));
             if (title.Length == 0) title = "未命名";
             if (cache && meta.Duration > 0 && tracks.All(t => t.Duration > 0 && t.Duration < meta.Duration - Math.Max(4, meta.Duration * 0.05)))
-                issues.Add(new(source, "媒体时长比缓存信息短，请确认下载完整。"));
+                issues.Add(new(source, MediaText.Pick("媒体时长比缓存信息短，请确认下载完整。",
+                    "The media is shorter than its cache metadata indicates. Check that the download is complete.")));
             string? cover = cache ? new[] { "image.jpg", "cover.jpg", "group.jpg", "cover.png" }.Select(f => Path.Combine(dir, f)).FirstOrDefault(File.Exists) : null;
             items.Add(new MediaItem(group.Key, title, source, cache, video, audio, cover));
         }

@@ -9,7 +9,7 @@
   <WindowChrome CaptionHeight="55" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
  <Window.Resources>
-  <BooleanToVisibilityConverter x:Key="Visible"/>
+
   <Style x:Key="Caption" TargetType="Button" BasedOn="{StaticResource Plain}">
    <Setter Property="Width" Value="42"/><Setter Property="Height" Value="34"/>
   </Style>
@@ -39,19 +39,28 @@
       <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="20"
                  LineStackingStrategy="BlockLineHeight" MaxHeight="40" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
       <TextBlock Text="{Binding Details}" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="0,6,0,6" ToolTip="{Binding Description}"/>
-      <StackPanel Orientation="Horizontal">
-       <Border Background="#EFF3F9" CornerRadius="4" Padding="6,2" Margin="0,0,11,0">
-        <TextBlock Text="{Binding SourceKind}" FontSize="11" Foreground="#486080"/>
+      <DockPanel LastChildFill="True" MinHeight="22">
+       <Button DockPanel.Dock="Right" Click="OpenReport" Content="{DynamicResource Ui.Report}"
+               Foreground="{DynamicResource Accent}" Height="23" Padding="6,0" FontSize="12" Margin="3,0,0,0">
+        <Button.Style>
+         <Style TargetType="Button" BasedOn="{StaticResource Plain}">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers><DataTrigger Binding="{Binding HasReport}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+         </Style>
+        </Button.Style>
+       </Button>
+       <Border Background="{DynamicResource TagBackground}" VerticalAlignment="Center" CornerRadius="4" Padding="6,2" Margin="0,0,11,0">
+        <TextBlock Text="{Binding SourceKind}" FontSize="11" Foreground="{DynamicResource TagText}"/>
        </Border>
        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{Binding Tone}"/>
-       <TextBlock Text="{Binding Status}" Foreground="{Binding Tone}" FontSize="12" VerticalAlignment="Center" ToolTip="{Binding Extra}"/>
-      </StackPanel>
+       <TextBlock Text="{Binding Status}" Foreground="{Binding Tone}" FontSize="12" VerticalAlignment="Center" ToolTip="{Binding Extra}" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
      </StackPanel>
      <StackPanel Grid.Column="3" Margin="5,0,0,0" VerticalAlignment="Center">
-      <Button Click="Edit" Style="{StaticResource TrackAction}" ToolTip="修改名称和轨道" AutomationProperties.Name="修改名称和轨道">
+      <Button Click="Edit" Style="{StaticResource TrackAction}" ToolTip="{DynamicResource Ui.EditTracks}" AutomationProperties.Name="{DynamicResource Ui.EditTracks}">
        <TextBlock Style="{StaticResource Glyph}" Text="&#xE70F;" FontSize="14"/>
       </Button>
-      <Button Click="Remove" Style="{StaticResource TrackAction}" ToolTip="从队列移除" AutomationProperties.Name="从队列移除">
+      <Button Click="Remove" Style="{StaticResource TrackAction}" ToolTip="{DynamicResource Ui.RemoveItem}" AutomationProperties.Name="{DynamicResource Ui.RemoveItem}">
        <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="12"/>
       </Button>
      </StackPanel>
@@ -63,16 +72,40 @@
   <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border Background="White" BorderThickness="0,0,0,1" BorderBrush="#E3E8F0" Padding="23,0,12,0">
    <DockPanel LastChildFill="False">
-    <Image Source="BilibiliVideoConverter.ico" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource Brand}">
+     <Grid>
+      <Path Data="M0,6 L0,10 M4,0 L4,16 M8,3 L8,13" Stroke="White" StrokeThickness="2.2"
+            StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="6,8,0,0"/>
+      <Path Data="M0,0 L8,5 L0,10 Z" Fill="White" Margin="19,11,0,0"/>
+     </Grid>
+    </Border>
     <TextBlock Text="BilibiliVideoConverter" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="18" Margin="11,0,0,1"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-     <Button Style="{StaticResource Plain}" Click="Help" ToolTip="使用说明 (F1)" AutomationProperties.Name="使用说明">
-      <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" Style="{StaticResource Glyph}" FontSize="15"/><TextBlock Text="使用说明" Margin="7,0,0,0"/></StackPanel>
+     <StackPanel Orientation="Horizontal" x:Name="AppearancePicker">
+      <ComboBox x:Name="ThemeBox" Width="142" Height="32" Margin="0,0,9,0" SelectionChanged="AppearanceChanged"
+                ToolTip="{DynamicResource Ui.Theme}" AutomationProperties.Name="{DynamicResource Ui.Theme}">
+       <ComboBox.ItemTemplate>
+        <DataTemplate>
+         <StackPanel Orientation="Horizontal">
+          <Ellipse Fill="{Binding Color}" Width="12" Height="12" Margin="0,0,7,0"/>
+          <TextBlock Text="{Binding Name}"/>
+         </StackPanel>
+        </DataTemplate>
+       </ComboBox.ItemTemplate>
+      </ComboBox>
+      <ComboBox x:Name="LanguageBox" Width="106" Height="32" Margin="0,0,9,0" SelectionChanged="AppearanceChanged"
+                ToolTip="{DynamicResource Ui.Language}" AutomationProperties.Name="{DynamicResource Ui.Language}">
+       <ComboBoxItem Content="简体中文"/>
+       <ComboBoxItem Content="English"/>
+      </ComboBox>
+     </StackPanel>
+     <Button Style="{StaticResource Plain}" Click="Help" ToolTip="{DynamicResource Ui.HelpTip}" AutomationProperties.Name="{DynamicResource Ui.Help}">
+      <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" Style="{StaticResource Glyph}" FontSize="15"/><TextBlock Text="{DynamicResource Ui.Help}" Margin="7,0,0,0"/></StackPanel>
      </Button>
      <Border Width="1" Background="{StaticResource Stroke}" Height="18" Margin="12,0"/>
-     <Button Style="{StaticResource Caption}" Click="Minimize" ToolTip="最小化" AutomationProperties.Name="最小化"><TextBlock Text="&#xE921;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
-     <Button Style="{StaticResource Caption}" Click="Maximize" ToolTip="最大化或还原" AutomationProperties.Name="最大化或还原"><TextBlock x:Name="MaxGlyph" Text="&#xE922;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
-     <Button Style="{StaticResource Caption}" Click="CloseWindow" ToolTip="关闭" AutomationProperties.Name="关闭"><TextBlock Text="&#xE8BB;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
+     <Button Style="{StaticResource Caption}" Click="Minimize" ToolTip="{DynamicResource Ui.Minimize}" AutomationProperties.Name="{DynamicResource Ui.Minimize}"><TextBlock Text="&#xE921;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
+     <Button Style="{StaticResource Caption}" Click="Maximize" ToolTip="{DynamicResource Ui.Maximize}" AutomationProperties.Name="{DynamicResource Ui.Maximize}"><TextBlock x:Name="MaxGlyph" Text="&#xE922;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
+     <Button Style="{StaticResource Caption}" Click="CloseWindow" ToolTip="{DynamicResource Ui.Close}" AutomationProperties.Name="{DynamicResource Ui.Close}"><TextBlock Text="&#xE8BB;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
     </StackPanel>
    </DockPanel>
   </Border>
@@ -86,143 +119,190 @@
     </Grid.RowDefinitions>
     <Grid x:Name="Actions" Margin="0,1,0,11">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-      <TextBlock Text="转换队列" FontWeight="Bold" FontSize="22"/>
-      <Border Background="#E4E9F3" CornerRadius="10" Padding="8,1" VerticalAlignment="Center" Margin="10,1,0,0">
-       <TextBlock x:Name="Count" Text="0" Foreground="{StaticResource Gray}" FontWeight="SemiBold" FontSize="13"/>
+      <TextBlock Text="{DynamicResource Ui.Queue}" FontWeight="Bold" FontSize="22"/>
+      <Border Background="{DynamicResource CountBackground}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center" Margin="10,1,0,0">
+       <TextBlock x:Name="Count" Text="0" Foreground="{DynamicResource CountText}" FontWeight="SemiBold" FontSize="13"/>
       </Border>
      </StackPanel>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button Click="Rescan" Margin="0,0,9,0" ToolTip="重新读取 B 站缓存目录 (F5)" AutomationProperties.Name="扫描缓存">
-       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" FontSize="14"/><TextBlock Text="扫描缓存" Margin="8,0,0,0"/></StackPanel>
+      <Button Click="Rescan" Margin="0,0,9,0" ToolTip="{DynamicResource Ui.RescanTip}" AutomationProperties.Name="{DynamicResource Ui.Rescan}">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" FontSize="14"/><TextBlock Text="{DynamicResource Ui.Rescan}" Margin="8,0,0,0"/></StackPanel>
       </Button>
-      <Button x:Name="ImportButton" Click="ImportMenu" Foreground="White" Background="{StaticResource Dark}" BorderBrush="Transparent" AutomationProperties.Name="添加素材">
+      <Button x:Name="ImportButton" Click="ImportMenu" Foreground="White" Background="{DynamicResource Dark}" BorderBrush="Transparent" AutomationProperties.Name="{DynamicResource Ui.AddMedia}">
        <Button.ContextMenu>
         <ContextMenu FontSize="14" Padding="4" MinWidth="185">
-         <MenuItem Header="添加文件…" Click="AddFiles" InputGestureText="Ctrl+O"/>
-         <MenuItem Header="添加文件夹…" Click="AddFolder" InputGestureText="Ctrl+I"/>
+         <MenuItem x:Name="FileMenuItem" Click="AddFiles" InputGestureText="Ctrl+O"/>
+         <MenuItem x:Name="FolderMenuItem" Click="AddFolder" InputGestureText="Ctrl+I"/>
          <Separator/>
-         <MenuItem Header="更改 B 站缓存目录…" Click="ChangeCache"/>
+         <MenuItem x:Name="SourceMenuItem" Click="ChangeCache"/>
         </ContextMenu>
        </Button.ContextMenu>
        <StackPanel Orientation="Horizontal">
-        <Path Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 0 6 L 12 6 M 6 0 L 6 12" VerticalAlignment="Center"/><TextBlock Text="添加素材" Margin="8,0,9,0"/>
+        <Path Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 0 6 L 12 6 M 6 0 L 6 12" VerticalAlignment="Center"/><TextBlock Text="{DynamicResource Ui.AddMedia}" Margin="8,0,9,0"/>
         <Path Stroke="White" StrokeThickness="1.3" Data="M 0 0 L 4 4 L 8 0" VerticalAlignment="Center"/>
        </StackPanel>
       </Button>
      </StackPanel>
     </Grid>
-    <DockPanel x:Name="ListTools" Grid.Row="1" Margin="3,0,0,9">
-     <CheckBox x:Name="SelectAll" Click="SelectAllClick" Content="全选" Padding="8,0,0,0"/>
-     <TextBlock x:Name="Summary" Style="{StaticResource Small}" Margin="16,0,0,0"/>
-     <Button x:Name="ClearButton" Style="{StaticResource Plain}" Content="清空队列" Click="ClearAll" HorizontalAlignment="Right" ToolTip="只清除列表，保留源文件和导出结果"/>
-    </DockPanel>
+    <StackPanel Grid.Row="1">
+     <Button x:Name="SourceLocation" Click="ChangeCache" HorizontalContentAlignment="Stretch" Height="43"
+             Background="White" Padding="13,0" Margin="0,1,0,6" AutomationProperties.Name="{DynamicResource Ui.ChooseSource}">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Ui.Change}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" Margin="12,0,0,0"/>
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" Foreground="{DynamicResource Accent}" FontSize="16"/>
+       <TextBlock Text="{DynamicResource Ui.Source}" Foreground="{StaticResource Ink}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,12,0"/>
+       <Border Width="1" Height="15" Background="{StaticResource Stroke}" Margin="0,0,12,0"/>
+       <TextBlock x:Name="SourceSummary" FontWeight="Normal" Foreground="{StaticResource Gray}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      </DockPanel>
+     </Button>
+     <DockPanel x:Name="ListTools" Margin="3,0,0,7">
+      <CheckBox x:Name="SelectAll" Click="SelectAllClick" Content="{DynamicResource Ui.SelectAll}" Padding="8,0,0,0"/>
+      <TextBlock x:Name="Summary" Style="{StaticResource Small}" Margin="16,0,0,0"/>
+      <Button x:Name="ClearButton" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Clear}" Click="ClearAll" HorizontalAlignment="Right" ToolTip="{DynamicResource Ui.ClearTip}"/>
+     </DockPanel>
+    </StackPanel>
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" x:Name="QueueScroll">
      <StackPanel>
       <ItemsControl x:Name="QueueList" Focusable="False"/>
       <Grid Margin="0,2,0,0" x:Name="DragArea">
        <Rectangle Stroke="#BCC8DB" StrokeDashArray="5 4" RadiusX="12" RadiusY="12" Fill="#43FFFFFF"/>
-       <Button Style="{StaticResource Plain}" Height="70" Click="AddFiles" ToolTip="添加文件 (Ctrl+O)" x:Name="DropButton" AutomationProperties.Name="选择文件">
+       <Button Style="{StaticResource Plain}" Height="70" Click="AddFiles" ToolTip="{DynamicResource Ui.AddTip}" x:Name="DropButton" AutomationProperties.Name="{DynamicResource Ui.Browse}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
          <TextBlock Text="&#xE8E5;" Style="{StaticResource Glyph}" FontSize="17" Foreground="{StaticResource Muted}"/>
-         <TextBlock Text="拖入视频或缓存文件夹，或" Foreground="{StaticResource Muted}" Margin="9,0,0,0"/>
-         <TextBlock Text="选择文件" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+         <TextBlock Text="{DynamicResource Ui.Drag}" Foreground="{StaticResource Muted}" Margin="9,0,0,0"/>
+         <TextBlock Text="{DynamicResource Ui.Browse}" Margin="4,0,0,0" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
         </StackPanel>
        </Button>
       </Grid>
       <StackPanel x:Name="EmptyInfo" HorizontalAlignment="Center" Margin="0,24,0,0">
-       <TextBlock Text="未找到视频？可手动指定 B 站的离线缓存位置。" Foreground="{StaticResource Gray}" FontSize="13"/>
-       <Button Style="{StaticResource Plain}" Content="选择缓存文件夹" Click="ChangeCache" Foreground="{StaticResource Accent}" Margin="0,5,0,0"/>
+       <TextBlock Text="{DynamicResource Ui.Empty}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Gray}" FontSize="13"/>
+       <Button Style="{StaticResource Plain}" Content="{DynamicResource Ui.ChooseCache}" Click="ChangeCache" Foreground="{DynamicResource Accent}" Margin="0,5,0,0"/>
       </StackPanel>
      </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="3" Margin="2,14,0,0">
-     <ProgressBar Name="Bar" Height="5" Maximum="100" Background="#DCE2EE" BorderThickness="0" Foreground="{StaticResource Accent}" Margin="0,0,0,8" Visibility="Collapsed"/>
+     <ProgressBar Name="Bar" Height="5" Maximum="100" Background="#DCE2EE" BorderThickness="0" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" Visibility="Collapsed"/>
      <DockPanel LastChildFill="True">
-      <Button x:Name="MoreStatus" DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="查看详情" Click="Detail" Height="25" Visibility="Collapsed"/>
+      <Button x:Name="MoreStatus" DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Details}" Click="Detail" Height="25" Visibility="Collapsed"/>
       <TextBlock x:Name="StatusIcon" Style="{StaticResource Glyph}" Text="&#xE72E;" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0"/>
-      <TextBlock x:Name="Status" Style="{StaticResource Small}" FontSize="13" Text="本地处理，文件不会上传" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Status" Style="{StaticResource Small}" FontSize="13" Text="{DynamicResource Ui.Private}" TextTrimming="CharacterEllipsis"/>
      </DockPanel>
     </StackPanel>
    </Grid>
    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,19,20,19">
     <Grid>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <DockPanel Margin="0,0,0,17">
-      <TextBlock Text="导出设置" FontWeight="Bold" FontSize="18" VerticalAlignment="Center"/>
-      <Button x:Name="ResetButton" Style="{StaticResource Plain}" Content="恢复默认" Click="Reset" Height="26" Padding="4,0" HorizontalAlignment="Right"/>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Margin="0,0,0,12">
+      <TextBlock Text="{DynamicResource Ui.Settings}" FontWeight="Bold" FontSize="18" VerticalAlignment="Center"/>
+      <Button x:Name="ResetButton" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Reset}" Click="Reset" Height="26" Padding="4,0" HorizontalAlignment="Right"/>
      </DockPanel>
-     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+     <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
       <StackPanel x:Name="SettingsPanel" Margin="0,0,2,0">
-       <TextBlock Text="导出格式" Style="{StaticResource Label}"/>
        <Border CornerRadius="10" Padding="3" Background="#F0F3F8">
         <UniformGrid Columns="3">
-         <RadioButton x:Name="Mp4" Content="MP4" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
-         <RadioButton x:Name="Mp3" Content="MP3" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
-         <RadioButton x:Name="Both" Content="同时导出" IsChecked="True" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
+         <RadioButton x:Name="VideoOnly" Content="{DynamicResource Ui.VideoOnly}" ToolTip="{DynamicResource Ui.VideoOnlyTip}" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
+         <RadioButton x:Name="AudioOnly" Content="{DynamicResource Ui.AudioOnly}" ToolTip="{DynamicResource Ui.AudioOnlyTip}" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
+         <RadioButton x:Name="Both" Content="{DynamicResource Ui.Both}" IsChecked="True" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
         </UniformGrid>
        </Border>
-       <StackPanel x:Name="VideoPanel" Margin="0,18,0,0">
-        <TextBlock Text="MP4 视频" Style="{StaticResource Label}"/>
-        <ComboBox x:Name="VideoModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="视频编码">
-         <ComboBoxItem Content="保留原画质 · 优先直接封装"/>
-         <ComboBoxItem Content="H.264 · 恒定质量 (CRF)"/>
-         <ComboBoxItem Content="H.264 · 自定义目标码率"/>
+       <Grid Margin="0,12,0,0">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition x:Name="VideoColumn" Width="0.88*"/><ColumnDefinition x:Name="FormatGap" Width="9"/><ColumnDefinition x:Name="AudioColumn" Width="1.12*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel x:Name="VideoFormatPanel">
+         <TextBlock Text="{DynamicResource Ui.VideoFormat}" Style="{StaticResource Label}" Margin="0,0,0,5"/>
+         <ComboBox x:Name="ContainerBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.VideoFormat}">
+          <ComboBoxItem Content="MP4"/>
+          <ComboBoxItem Content="MKV"/>
+         </ComboBox>
+        </StackPanel>
+        <StackPanel x:Name="AudioFormatPanel" Grid.Column="2">
+         <TextBlock Text="{DynamicResource Ui.AudioFormat}" Style="{StaticResource Label}" Margin="0,0,0,5"/>
+         <ComboBox x:Name="SoundBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.AudioFormat}">
+          <ComboBoxItem Content="MP3"/>
+          <ComboBoxItem Content="{DynamicResource Ui.OriginalAudio}"/>
+          <ComboBoxItem Content="{DynamicResource Ui.M4a}"/>
+          <ComboBoxItem Content="FLAC"/>
+          <ComboBoxItem Content="WAV"/>
+          <ComboBoxItem Content="ALAC (.m4a)"/>
+         </ComboBox>
+        </StackPanel>
+       </Grid>
+       <Border x:Name="SafetyBox" Margin="0,14,0,0" Padding="9,10" Background="{DynamicResource Wash}" CornerRadius="8">
+        <DockPanel LastChildFill="False">
+         <CheckBox x:Name="StrictBox" Content="{DynamicResource Ui.Strict}" Padding="7,0,0,0" FontWeight="SemiBold" FontSize="12"
+                   ToolTip="{DynamicResource Ui.StrictTip}" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+         <CheckBox x:Name="VerifyBox" Content="{DynamicResource Ui.Verify}" Padding="7,0,0,0" DockPanel.Dock="Right" FontSize="12"
+                   ToolTip="{DynamicResource Ui.VerifyTip}" ToolTipService.ShowOnDisabled="True" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+        </DockPanel>
+       </Border>
+       <Expander x:Name="VideoPanel" Margin="0,12,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Gray}">
+        <Expander.Header><TextBlock x:Name="VideoHeader" VerticalAlignment="Center" Margin="4,0,0,0"/></Expander.Header>
+        <StackPanel Margin="0,10,0,2" TextElement.FontWeight="Normal">
+        <TextBlock Text="{DynamicResource Ui.Mp4Video}" Style="{StaticResource Label}"/>
+        <ComboBox x:Name="VideoModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.VideoCodec}">
+         <ComboBoxItem Content="{DynamicResource Ui.CopyVideo}"/>
+         <ComboBoxItem Content="{DynamicResource Ui.VideoCrf}"/>
+         <ComboBoxItem Content="{DynamicResource Ui.VideoTarget}"/>
         </ComboBox>
         <DockPanel x:Name="VideoExtra" Margin="0,7,0,0" Visibility="Collapsed">
          <TextBlock DockPanel.Dock="Right" x:Name="VideoUnit" Margin="10,0,2,0" Style="{StaticResource Small}" Text="kbps"/>
-         <TextBox x:Name="VideoValue" Text="18" MaxLength="8" AutomationProperties.Name="视频质量或码率"/>
+         <TextBox x:Name="VideoValue" Text="18" MaxLength="8" TextChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.VideoParameter}"/>
         </DockPanel>
-        <TextBlock Text="MP4 音频" Style="{StaticResource Label}" Margin="0,15,0,8"/>
-        <ComboBox x:Name="AacModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="MP4 音频">
-         <ComboBoxItem Content="保留原音轨 · 优先直接封装"/>
-         <ComboBoxItem Content="AAC · 自定义目标码率"/>
+        <TextBlock Text="{DynamicResource Ui.Mp4Audio}" Style="{StaticResource Label}" Margin="0,15,0,8"/>
+        <ComboBox x:Name="AacModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.Mp4Audio}">
+         <ComboBoxItem Content="{DynamicResource Ui.CopyAudio}"/>
+         <ComboBoxItem Content="{DynamicResource Ui.AudioTarget}"/>
         </ComboBox>
         <DockPanel x:Name="AacExtra" Margin="0,7,0,0" Visibility="Collapsed">
          <TextBlock DockPanel.Dock="Right" Margin="10,0,2,0" Style="{StaticResource Small}" Text="kbps"/>
-         <TextBox x:Name="AacValue" Text="320" MaxLength="4" TextChanged="OptionsChanged" AutomationProperties.Name="AAC 目标码率"/>
+         <TextBox x:Name="AacValue" Text="320" MaxLength="4" TextChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.AacBitrate}"/>
         </DockPanel>
-       </StackPanel>
-       <StackPanel x:Name="AudioPanel" Margin="0,16,0,0">
-        <TextBlock Text="MP3 音质" Style="{StaticResource Label}"/>
+        </StackPanel>
+       </Expander>
+       <StackPanel x:Name="AudioPanel" Margin="0,12,0,0">
+        <TextBlock Text="{DynamicResource Ui.Mp3Quality}" Style="{StaticResource Label}"/>
         <Grid>
          <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-         <ComboBox x:Name="AudioModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="MP3 编码模式">
-          <ComboBoxItem Content="固定码率 CBR"/>
-          <ComboBoxItem Content="可变码率 VBR"/>
-          <ComboBoxItem Content="平均码率 ABR"/>
+         <ComboBox x:Name="AudioModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.Mp3Mode}">
+          <ComboBoxItem Content="{DynamicResource Ui.CBR}"/>
+          <ComboBoxItem Content="{DynamicResource Ui.VBR}"/>
+          <ComboBoxItem Content="{DynamicResource Ui.ABR}"/>
          </ComboBox>
-         <ComboBox x:Name="AudioRate" Grid.Column="2" AutomationProperties.Name="MP3 固定码率" SelectionChanged="OptionsChanged"/>
-         <ComboBox x:Name="AudioQuality" Grid.Column="2" Visibility="Collapsed" AutomationProperties.Name="MP3 质量等级"/>
+         <ComboBox x:Name="AudioRate" Grid.Column="2" AutomationProperties.Name="{DynamicResource Ui.Mp3Fixed}" SelectionChanged="OptionsChanged"/>
+         <ComboBox x:Name="AudioQuality" Grid.Column="2" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Ui.Mp3Level}"/>
          <Grid Grid.Column="2" x:Name="AbrExtra" Visibility="Collapsed">
-          <TextBox x:Name="AbrValue" Text="256" MaxLength="3" TextChanged="OptionsChanged" AutomationProperties.Name="MP3 平均码率"/>
+          <TextBox x:Name="AbrValue" Text="256" MaxLength="3" TextChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.Mp3Average}"/>
           <TextBlock Style="{StaticResource Small}" Text="kbps" HorizontalAlignment="Right" Margin="0,0,11,0" IsHitTestVisible="False"/>
          </Grid>
         </Grid>
        </StackPanel>
+       <Border x:Name="CompatibilityBox" Visibility="Collapsed" Background="#FFF5E5" CornerRadius="7" Padding="10,7" Margin="0,10,0,3">
+        <TextBlock x:Name="Compatibility" TextWrapping="Wrap" FontSize="12" Foreground="#8B5312" LineHeight="18"/>
+       </Border>
        <TextBlock x:Name="Hint" Margin="0,9,0,0" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="19"/>
-       <Border Height="1" Background="#E8ECF2" Margin="0,17,0,14"/>
+      </StackPanel>
+     </ScrollViewer>
+     <StackPanel Grid.Row="2" x:Name="OutputPanel">
+       <Border Height="1" Background="#E8ECF2" Margin="0,13,0,10"/>
        <DockPanel Margin="0,0,0,6">
-        <TextBlock Text="保存位置" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0"/>
-        <Button Click="OpenOutput" Style="{StaticResource Plain}" HorizontalAlignment="Right" Content="打开文件夹" Height="24" Padding="3,0" Foreground="{StaticResource Accent}"/>
+        <TextBlock Text="{DynamicResource Ui.Output}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0"/>
+        <Button Click="OpenOutput" Style="{StaticResource Plain}" HorizontalAlignment="Right" Content="{DynamicResource Ui.OpenFolder}" Height="24" Padding="3,0" Foreground="{DynamicResource Accent}"/>
        </DockPanel>
        <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
         <Button x:Name="OutputLocation" Click="ChooseOutput" Height="38" Background="#FBFCFE" Padding="10,0"
-                HorizontalContentAlignment="Stretch" AutomationProperties.Name="保存位置">
+                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{DynamicResource Ui.Output}">
          <TextBlock x:Name="OutputSummary" FontWeight="Normal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         </Button>
-        <Button Grid.Column="2" Click="ChooseOutput" Padding="0" Height="38" ToolTip="选择保存位置" AutomationProperties.Name="选择保存位置"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;"/></Button>
+        <Button Grid.Column="2" Click="ChooseOutput" Foreground="{DynamicResource Accent}" Padding="0" Height="38" ToolTip="{DynamicResource Ui.ChooseOutput}" AutomationProperties.Name="{DynamicResource Ui.ChooseOutput}"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;"/></Button>
        </Grid>
-       <TextBlock Style="{StaticResource Small}" Text="按视频标题命名，重名时自动编号" Margin="0,8,0,3"/>
-       <Border x:Name="CompatibilityBox" Visibility="Collapsed" Background="#FFF5E5" CornerRadius="7" Padding="10,7" Margin="0,10,0,3">
-        <TextBlock x:Name="Compatibility" TextWrapping="Wrap" FontSize="12" Foreground="#8B5312" LineHeight="18"/>
-       </Border>
-      </StackPanel>
-     </ScrollViewer>
-     <Button Grid.Row="2" x:Name="ExportButton" Style="{StaticResource Primary}" Click="ExportClick" Margin="0,14,0,0" AutomationProperties.Name="开始导出">
+       <TextBlock Style="{StaticResource Small}" Text="{DynamicResource Ui.NamingHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     </StackPanel>
+     <Button Grid.Row="3" x:Name="ExportButton" Style="{StaticResource Primary}" Click="ExportClick" Margin="0,14,0,0" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{DynamicResource Ui.Export}">
       <StackPanel Orientation="Horizontal">
        <TextBlock x:Name="ExportGlyph" Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="17" Margin="0,1,9,0"/>
-       <TextBlock x:Name="ExportText" Text="开始导出" VerticalAlignment="Center"/>
+       <TextBlock x:Name="ExportText" Text="{DynamicResource Ui.Export}" VerticalAlignment="Center"/>
       </StackPanel>
      </Button>
     </Grid>

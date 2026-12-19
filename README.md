@@ -2,53 +2,98 @@
 
 **简体中文** · [English](README.en.md)
 
-适用于 Windows x64 的中文桌面应用。可以把已下载的 B 站缓存、本地视频或音频导出为 MP4、MP3，或一次生成两份。软件自动识别标题和轨道，整个转换过程在本机完成。
+**[下载 v1.1.0 · Windows x64 单文件 EXE](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/download/v1.1.0/BilibiliVideoConverter.exe)** · [版本说明与 SHA-256](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/tag/v1.1.0)
+
+**Windows x64 桌面版 · 1.1**　将已下载的 B 站缓存或本地媒体导出为 MP4、MKV、原始音轨、M4A、FLAC、WAV、ALAC 或 MP3。支持双格式同时导出、[严格无损模式](#严格无损模式)和[逐轨 SHA-256 校验](#查看校验报告)。软件自动识别标题与轨道，整个过程在本机完成。
 
 从 [GitHub](https://github.com/KeitherJinn/BilibiliVideoConverter) 克隆源码后，请先看[从源码构建](#从源码构建)。如果在 Visual Studio 中按 F5 提示类库无法启动，直接看[调试 Core](#在-visual-studio-中调试-core)。
 
 ## 快速开始
 
-1. 双击 `dist\BilibiliVideoConverter.exe`。发布版已包含 .NET 运行时、FFmpeg 和 FFprobe，首次启动时会解包到当前用户的临时目录。
-2. 默认扫描 Windows「视频」库中的 `bilibili` 文件夹。更改位置可选「添加素材 → 更改 B 站缓存目录」。也可以拖入本地文件、单个 M4S 文件或文件夹。
-3. 查看标题、画面尺寸、音频和时长。点击每行的铅笔可改名或切换轨道。选择一个独立 M4S 时，软件也会查找同目录中属于同组的其他轨道。
-4. 选择「MP4」「MP3」或「同时导出」。默认同时导出，MP4 优先保留源音视频，MP3 使用 320 kbps 固定码率。
-5. 确认保存位置后点击「开始导出」。默认结果位于 Windows「视频」库下的 `BilibiliVideoConverter` 文件夹。点击「打开文件夹」查看结果，也可以点击路径更换保存位置。
+1. 双击下载的 `BilibiliVideoConverter.exe`。如果自行构建，程序位于 `dist` 文件夹。发布版已包含 .NET 运行时、FFmpeg 和 FFprobe，首次启动时会解包到当前用户的临时目录。
+2. 在左侧队列上方的「B 站源目录」中，点击路径或「更改」，在 Windows 文件夹选择窗口中选取存放已下载视频或 M4S 的文件夹。默认源目录是 Windows「视频」库中的 `bilibili` 文件夹。
+3. 查看标题、画面尺寸、音频和时长。点击每行的铅笔可改名或切换轨道。也可以拖入本地文件或文件夹。拖入单个 M4S 时，软件会查找同目录中属于同组的其他轨道。
+4. 选择「视频文件」「音频文件」或「同时导出」，再选视频和独立音频的格式。首次使用默认为 MP4 + MP3（CBR 320 kbps），逐轨校验开启，严格无损模式关闭。需要保留源音质时，请选「原始音轨」。
+5. 在右侧「保存位置」点击路径或文件夹图标，选择输出目录。默认保存到 Windows「视频」库下的 `BilibiliVideoConverter` 文件夹。点击「开始导出」，完成后点击「打开文件夹」查看成品，或点击每一项的「校验报告」。
 
-| 需求 | 建议设置 |
-|---|---|
-| 尽可能保留画质和音质 | MP4 视频和音频都选保留。兼容轨道直接复制，不重新编码。 |
-| 兼容只支持常见编码的播放器 | MP4 视频选 H.264，质量 CRF 18。音频可选 AAC。 |
-| 输出小一些的视频 | 设置 H.264 目标码率，或调高 CRF。分辨率不变，画质可能下降。 |
-| 需要最高标准固定码率的 MP3 | 选固定码率 CBR，320 kbps。 |
-| 优先考虑音质，允许文件大小浮动 | MP3 选 VBR，V0 为最高等级。 |
-| 指定非标准整数码率 | MP3 选 ABR 并输入 8–320 kbps。它是目标平均值，实际结果随内容变化。 |
+### 源目录和保存位置
+
+软件会分别记住这两个位置。更改源目录只影响本软件扫描的范围，不会修改 B 站客户端的下载设置。
+
+- **自动扫描**　启动时会扫描源目录及其子文件夹。下载新视频后，在应用窗口按 **F5** 重新扫描。
+- **切换目录**　也可以从「添加素材」菜单更改源目录。切换后，软件会根据新目录更新自动加入队列的项目，保留手动添加的其他素材。
+- **临时添加**　只想多转换几个文件时，用「添加素材」或拖放即可，无需更改源目录。
+
+### 主题和语言
+
+顶栏有两个下拉菜单。主题可选「樱花粉」和「天空蓝」，语言可选「简体中文」和「English」。默认使用樱花粉和简体中文。切换后立即生效，下次启动会沿用选择。切换语言不会翻译素材标题。扫描或导出期间，两个菜单暂时不可用。
+
+## 严格无损模式
+
+**想同时保留视频和独立音频，选「同时导出」→「MP4」+「原始音轨」，再勾选「严格无损模式」。** 例如，H.264 视频与 AAC 音轨会生成同名的 `.mp4` 和 `.m4a`。只想听原音轨时，选「音频文件」+「原始音轨」即可。
+
+- 严格模式只允许直接复制所选轨道。它会隐藏转码设置，锁定「逐轨校验 SHA-256」。开启时若原先选的是 MP3，软件会切到「原始音轨」。随后仍可手动选择格式，前提是与源编码兼容。
+- 如果所选任务中有一项需要转码，整批会停在预检界面。可换用 MKV、选择原始音轨、点击铅笔切换轨道，或取消勾选不兼容的项目。即便是 H.264 CRF 0，或 AAC 转为 FLAC，也属于重新编码。
+- 保存前，软件对每个成品中的每条选定轨道分别比对源流和输出流的 SHA-256。封装失败、读不到哈希或结果不一致时，当前项目的成品均不提交，严格模式还会停止后续任务。已完成的文件保留。某些容器转换会改变数据包格式，严格模式也会拒绝这种差异。
+- 「无损」以本地素材中已存在的编码数据为准。不会提升原分辨率，也无法恢复平台压缩前的细节。哈希范围是选定轨道的编码数据，不包含文件名、封面、容器头、时间戳或整文件元数据。
+
+### 格式怎么选
+
+| 目标 | 选择和行为 |
+| --- | --- |
+| 日常播放 | MP4 优先直接封装。普通模式对不兼容轨道提示后转为 H.264 或 AAC。展开「MP4 编码设置」可调参数。 |
+| 保留更多编码组合 | MKV 只直接封装，支持常见 MP4 编码和 FFV1、PCM、VP8、Vorbis、DTS 等。封装失败会报错。 |
+| 自动提取原音轨 | 「原始音轨」直接复制。AAC、ALAC 保存为 `.m4a`，FLAC、MP3 保存为 `.flac`、`.mp3`。Opus、Vorbis、AC-3、E-AC-3 分别使用 `.opus`、`.ogg`、`.ac3`、`.eac3`。兼容的 PCM 使用 `.wav`，其他受支持的 Matroska 音轨可使用 `.mka`。 |
+| 指定 M4A 原音轨 | 「M4A · 直封」只复制 AAC 或 ALAC。M4A 是容器，里面的 AAC 仍是有损音频。 |
+| 无损压缩音频 | 「FLAC」输出 `.flac`，「ALAC」输出 `.m4a`。同编码直接复制。其他音轨需关闭严格模式，转换为 16 或 24 位整数采样后编码。浮点解码的 AAC 使用 24 位，转换精度会影响采样值。 |
+| 未压缩音频 | WAV 直接复制兼容的 PCM。其他音轨需关闭严格模式，按源解码精度输出 PCM。常见 AAC 输出 32 位浮点 WAV。大文件自动使用 RF64。 |
+| 兼容 MP3 播放器 | 普通模式选 MP3，推荐 CBR 320 kbps 或 VBR V0。严格模式下只能复制已有 MP3 音轨，不应用码率设置。 |
+
+直接复制和 FLAC、WAV、ALAC 转码都会检查采样率、声道数和已知的多声道布局。FLAC、ALAC 的编码路径最多处理 8 声道和 24 位源位深。例如，若 ALAC 会把 5.1 侧置音箱改成后置，软件会阻止转换。遇到限制可优先选择「原始音轨」或 WAV。实际兼容性还取决于容器与播放器。
+
+### 查看校验报告
+
+普通模式默认开启逐轨校验，可以取消勾选以减少读取和解码时间。关闭后仍会检查编码、轨道数量、时长等基本信息。点击已完成任务的「校验报告」，可选中哈希文本或「复制报告」。参考值和输出值都采用 SHA-256。
+
+| 报告中的结果 | 实际检查内容 |
+| --- | --- |
+| 直接复制 · 一致 | 源和输出的该轨道编码数据相同。视频文件和独立音频文件中的同一音轨分别检查。 |
+| 转码 · 目标精度采样一致 | FLAC、ALAC、WAV 转码时，将源和成品分别解码为相同目标精度的 PCM 后进行比对。报告会标明精度，如 `pcm_s24le`。 |
+| 转码 · 解码通过 | 对新编码的 MP3、H.264、AAC 完整解码，记录成品编码流哈希，可用于日后复核。该结果不能证明与源流相同。 |
+| 未校验 | 未生成哈希。可在报告中点击「校验成品」补查。比较原始编码或 PCM 时仍需原文件。 |
+
+「重新校验」会重读已保存的文件，和本次会话中记录的哈希比较。已有参考值时无需保留缓存。复核失败会提示异常并保留原文件，既有成品不会被修改。报告随当前队列项目保存在内存中，如需留档，请在重新导出、重扫、移除任务或关闭程序前复制。报告包含本地路径，分享前请检查。
 
 ### 码率和质量
 
-- MP4 默认直接封装 H.264、HEVC、AV1、VP9 等兼容视频和 AAC、FLAC、ALAC、Opus 等兼容音轨。保留模式不会限制输入码率。播放器是否能解码取决于系统和播放器自身。
-- 遇到不兼容的轨道，软件提示后采用 H.264 或 AAC。重编码视频支持 CRF 0–51 和自定义目标码率 1–2,000,000 kbps。目标码率受素材复杂度、分辨率与编码器限制，不能保证与文件报告的均值精确相等。
-- AAC 目标码率输入为 1–4608 kbps，实际允许上限随音轨而变。以 48 kHz 双声道为例，最高目标为 576 kbps。超出当前音轨可用范围时，软件显示提示。
-- MP3 固定码率有 8、16、24、32、40、48、56、64、80、96、112、128、144、160、192、224、256、320 kbps 共 18 档。VBR 有 V0–V9 共 10 档。ABR 支持 8–320 的所有整数。
-- 为了符合 MP3 编码要求，部分档位会匹配不同的采样率。例如，48 kHz 输入选择 144 kbps 固定档时会转到 24 kHz。超过双声道的源音频导出 MP3 时会混为双声道。MP3 会保留解说和其他声音，不分离背景音乐。重新编码不能恢复源素材中已丢失的细节。
+- MP4 优先直接封装 H.264、HEVC、AV1、VP9 等兼容视频和 AAC、FLAC、ALAC、Opus 等兼容音轨。直接复制不限制输入码率。
+- 普通模式下 H.264 支持 CRF 0–51 和目标码率 1–2,000,000 kbps。CRF 越低画质通常越高，推荐从 18 开始。目标码率受内容、分辨率与编码器限制，实际平均码率可能不同。
+- AAC 目标码率输入范围为 1–4608 kbps。上限随采样率和声道数变化，48 kHz 双声道最高为 576 kbps。超出范围时软件会提示并限制目标值。
+- MP3 固定码率有 8、16、24、32、40、48、56、64、80、96、112、128、144、160、192、224、256、320 kbps 共 18 档。VBR 有 V0–V9 共 10 档。ABR 支持 8–320 的所有整数，实际平均值随内容而变。
+- 部分 MP3 档位需要调整采样率。例如，48 kHz 输入在 144 kbps 固定档时会转为 24 kHz。多声道音频转 MP3 时会混为双声道。音频输出包含解说和其他声音，不分离背景音乐。
 
 ### 命名、批量和安全
 
 - 名称优先取自缓存信息文件，包括 `videoInfo.json`、`.videoInfo`、`entry.json`。如果提供分 P 标题，会附上不同的分 P 名称。没有可用信息时使用媒体内嵌标题，最后使用原文件名或目录名。
-- 标题也写入 MP4 标题和 MP3 的 ID3 标签。Windows 禁用的文件名字符会替换为相近的全角符号。文件名过长时安全截短。已有同名文件时自动追加 ` (2)`、` (3)`，双格式使用同一编号。
+- 在格式允许时将标题写入文件，例如 MP4 标题和 MP3 的 ID3 标签。Windows 禁用的文件名字符会替换为相近的全角符号。文件名过长时安全截短。已有同名文件时自动追加 ` (2)`、` (3)`，双格式使用同一编号。
 - 支持批量选择，逐个处理。输入和输出分别打开，不改写缓存。已识别的 ASCII 零前缀仅在读取有效 MP4 结构时跳过。未知、损坏、仍在下载或经过加密的缓存可能无法处理。软件不登录账号、不下载在线视频、不解密。
-- 每项结果先写入所选目录下的临时文件夹，检查轨道、编码、时长和 MP3 固定码率后再改为最终名称。取消会清理当前任务的临时输出，并保留前面已经完成的结果。磁盘空间不足时请释放空间或改用其他目录。
-- 每个视频任务选取一条视频轨和一条可用音频轨。导出不包含弹幕、字幕、附件或多个备用音轨。只有音频时可选 MP3，只有画面时可导出无声 MP4。
+- 每项结果先写入所选目录下的临时文件夹，检查通过后改为最终名称。普通模式可跳过不兼容项目，并继续处理其他项目。取消会清理当前任务的临时输出，并保留前面已经完成的结果。磁盘空间不足时请释放空间或改用其他目录。
+- 每个视频任务选取一条视频轨和一条可用音频轨。导出不包含弹幕、字幕、附件或多个备用音轨。只有音频时可选「音频文件」，只有画面时可导出无声 MP4 或 MKV。
 - 设置保存在 `%LOCALAPPDATA%\BilibiliVideoConverter\settings.json`。第一次启动新版时会沿用旧版偏好。旧的默认输出路径改用新名称，自选目录保持不变，已导出的文件留在原处。
 - 请只处理自己有权使用的媒体。
+
+### 应用快捷键
 
 | 快捷键 | 操作 |
 |---|---|
 | Ctrl+O / Ctrl+I | 添加文件 / 添加文件夹 |
-| F5 | 重新扫描缓存 |
+| F5 | 重新扫描 B 站源目录及其子文件夹 |
 | Ctrl+Enter | 开始导出 |
 | F1 | 使用说明 |
 
 ## 从源码构建
+
+主程序使用 C# 14、.NET 10、WPF 和 XAML。核心类库调用 FFprobe 检测轨道，通过 FFmpeg 封装、编码及计算哈希。PowerShell 脚本负责构建和发布。
 
 开发环境使用 Windows x64、PowerShell 7 和支持 7z 的 Windows `tar.exe`。项目面向 .NET 10，可以用 .NET 10 SDK，也可以用兼容的更新 SDK。若使用 .NET 11 SDK，需同时具备 .NET 10 的目标包和桌面运行时，以便直接启动 Debug 版本。Git 忽略 `tools` 和 `dist`，克隆后需要先准备媒体工具。
 
@@ -78,18 +123,20 @@ pwsh -File .\scripts\Build.ps1 -ToolsOnly
 
 1. 使用 **Visual Studio 2026（18.x）** 打开根目录的 [BilibiliVideoConverter.slnx](BilibiliVideoConverter.slnx)。在 Visual Studio Installer 中确认已安装「.NET 桌面开发」工作负载和[与 IDE 匹配的 SDK](https://learn.microsoft.com/zh-cn/dotnet/core/porting/versioning-sdk-msbuild-vs)。Visual Studio 2022 不支持以 .NET 10 为目标框架。
 2. 在「解决方案资源管理器」展开 `src`，右键 **BilibiliVideoConverter → 设为启动项目**。工具栏选择 **Debug**。如果显示共享启动配置，也可以直接选 `Desktop (WPF)`。
-3. 打开 Core 下的 [Scanner.cs](src/BilibiliVideoConverter.Core/Scanner.cs#L68)，按 **Ctrl+G**，输入 `68` 并回车，在 `ScanAsync` 的 `var issues = new List<ScanIssue>();` 行按 **F9** 设置断点。再打开 [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs#L44)，用同样的方法在第 44 行 `options.Validate();` 设置导出断点。
-4. 在 **Visual Studio** 按 **F5**。如果缓存目录存在，程序启动时就会停在扫描断点。否则在应用里按 **Ctrl+O** 添加一段带声音的视频。查看「局部变量」里的 `inputs`，按 **F5** 继续。
+3. 打开 Core 下的 [Scanner.cs](src/BilibiliVideoConverter.Core/Scanner.cs#L68)，按 **Ctrl+G**，输入 `68` 并回车，在 `ScanAsync` 的 `var issues = new List<ScanIssue>();` 行按 **F9** 设置断点。再打开 [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs#L20)，用同样的方法在第 20 行 `options.Validate();` 设置导出断点。
+4. 在 **Visual Studio** 按 **F5**。如果 B 站源目录存在，程序启动时就会停在扫描断点。否则在应用里按 **Ctrl+O** 添加一段带声音的视频。查看「局部变量」里的 `inputs`，按 **F5** 继续。
 5. 在应用中勾选视频，点击「开始导出」。停在第二个断点时，可在「监视」中查看 `selection.Name`、`options.Kind` 和 `options.Directory`。按 **F11** 进入参数校验，**F10** 逐过程执行，**F5** 继续，**Shift+F5** 停止调试。
 
-注意按键焦点。在应用窗口按 F5 是重新扫描缓存。在 Visual Studio 中按 F5 才是启动或继续调试。Ctrl+F5 会跳过调试器。
+注意按键焦点。在应用窗口按 F5 是重新扫描源目录。在 Visual Studio 中按 F5 才是启动或继续调试。Ctrl+F5 会跳过调试器。
 
 | 想检查什么 | 可设置断点的位置 | 建议观察的值 |
 | --- | --- | --- |
 | 标题与分 P | [Scanner.cs](src/BilibiliVideoConverter.Core/Scanner.cs) 的 `ReadCacheInfo`，返回 `new Info(...)` 前 | `folder`、`title`、`part` |
 | M4S 文件头 | [Engine.cs](src/BilibiliVideoConverter.Core/Engine.cs) 的 `ProbeAsync`，执行 `MediaFile.Open(path)` 后 | `file.Prefix`、`file.Input` |
-| FFmpeg / FFprobe 参数 | [Engine.cs 第 81 行](src/BilibiliVideoConverter.Core/Engine.cs#L81) 的 `RunAsync`，执行 `Process.Start(start)` 前 | `start.FileName`、`start.ArgumentList` |
-| 最终命名与重名编号 | [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs) 的 `Commit`，文件移动前 | `stem`、`movie`、`audio` |
+| FFmpeg / FFprobe 参数 | [Engine.cs](src/BilibiliVideoConverter.Core/Engine.cs) 的 `RunAsync`，执行 `Process.Start(start)` 前 | `start.FileName`、`start.ArgumentList` |
+| 最终命名与重名编号 | [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs) 的 `Commit`，文件移动前 | `stem`、`final`、`moved` |
+| 严格模式预检 | [ExportPlan.cs](src/BilibiliVideoConverter.Core/ExportPlan.cs) 的 `Create` | `options.StrictLossless`、`videoCopy`、`audioCopy` |
+| 逐轨校验 | [Verification.cs](src/BilibiliVideoConverter.Core/Verification.cs) 的 `CheckAsync` | `plan.Method`、`reference`、`digest` |
 
 ### 只调试转换逻辑
 
@@ -101,7 +148,7 @@ pwsh -File .\scripts\Build.ps1 -ToolsOnly
 - **项目无法加载或提示 NETSDK1045**　执行 `dotnet --list-sdks`，确认存在兼容的 10.x 或更高版本 SDK。检查是否误用 Visual Studio 2022 打开了解决方案。
 - **启动时提示缺少运行时**　执行 `dotnet --list-runtimes`，检查 `Microsoft.NETCore.App 10.x` 和 `Microsoft.WindowsDesktop.App 10.x`。只有 11.x 运行时时，请在 Visual Studio Installer 补装 .NET 10 桌面运行时。
 - **提示找不到 FFmpeg**　在仓库根目录执行 `pwsh -File .\scripts\Build.ps1 -ToolsOnly`，再选择「生成 → 重新生成解决方案」。
-- **没有命中断点**　从改名后的解决方案启动 Debug，避免打开「最近使用」中的旧路径或直接运行 `dist` 里的发布程序。调试时打开「调试 → 窗口 → 模块」，检查 `BilibiliVideoConverter.Core.dll` 是否来自当前项目的 `bin\Debug` 目录，且已加载对应的 `.pdb` 符号。若扫描已结束，在应用里点「扫描缓存」重新触发。
+- **没有命中断点**　从改名后的解决方案启动 Debug，避免打开「最近使用」中的旧路径或直接运行 `dist` 里的发布程序。调试时打开「调试 → 窗口 → 模块」，检查 `BilibiliVideoConverter.Core.dll` 是否来自当前项目的 `bin\Debug` 目录，且已加载对应的 `.pdb` 符号。若扫描已结束，在应用窗口按 **F5** 重新触发。
 
 ## 测试与验证
 
@@ -112,9 +159,11 @@ pwsh -File .\scripts\Build.ps1 -Test
 pwsh -File .\scripts\Build.ps1 -FullTest
 ```
 
-第一条执行基础回归，第二条覆盖完整码率、采样率、格式和大文件合成测试。两者都会在测试通过后打包 EXE。完整测试建议至少留 2 GB 空间。合成样本保存在 `work\test-*`。测试默认不读取真实缓存。
+第一条执行基础回归和无损测试，第二条还覆盖完整码率、采样率、格式和大文件合成测试。两者都会在测试通过后打包 EXE。完整测试建议至少留 2 GB 空间。合成样本保存在 `work\test-*`。测试默认不读取真实缓存。
 
-要单独验证已完成的本地 B 站缓存，可在项目根目录运行以下命令。它会写入独立的测试输出，并进行逐轨哈希比对和完整解码。此测试针对可直接封装、同时具备音视频的样本。
+单独执行无损测试可用 `dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --lossless`。它会检查拒绝转码、选轨、目标 PCM、模拟文件替换、取消清理及重新校验等场景。
+
+要验证本地 B 站缓存，可在项目根目录运行以下命令。它为每个样本生成普通 MP4 + MP3、严格 MP4 和 MKV 各配一份原音轨，以及 FLAC、WAV 和 ALAC，逐轨比对并完整解码。请选择可以直接封装到 MP4 和 MKV 的完整缓存对（例如 H.264 + AAC），并预留音频转换所需空间。
 
 ```powershell
 dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --cache "$env:USERPROFILE\Videos\bilibili" "$PWD\work\cache-test"

@@ -5,13 +5,9 @@
   <SolidColorBrush x:Key="Gray" Color="#58677D"/>
   <SolidColorBrush x:Key="Muted" Color="#6D7C92"/>
   <SolidColorBrush x:Key="Stroke" Color="#DEE4EE"/>
-  <SolidColorBrush x:Key="Wash" Color="#F4F6FA"/>
-  <SolidColorBrush x:Key="Accent" Color="#DC3264"/>
-  <SolidColorBrush x:Key="AccentLight" Color="#FFF0F5"/>
-  <SolidColorBrush x:Key="Dark" Color="#253147"/>
   <FontFamily x:Key="Body">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
   <Style TargetType="Window" x:Key="WindowBase">
-   <Setter Property="Background" Value="{StaticResource Wash}"/>
+   <Setter Property="Background" Value="{DynamicResource Wash}"/>
    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
    <Setter Property="FontFamily" Value="{StaticResource Body}"/>
    <Setter Property="FontSize" Value="14"/>
@@ -67,7 +63,7 @@
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="1"/></Trigger>
        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="#24132442"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#EA83A6"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".45"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
@@ -84,7 +80,7 @@
   </Style>
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
    <Setter Property="Foreground" Value="White"/>
-   <Setter Property="Background" Value="{StaticResource Accent}"/>
+   <Setter Property="Background" Value="{DynamicResource Accent}"/>
    <Setter Property="BorderBrush" Value="Transparent"/>
    <Setter Property="FontSize" Value="15"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
@@ -106,8 +102,8 @@
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#E9EDF4"/></Trigger>
        <Trigger Property="IsChecked" Value="True">
         <Setter TargetName="Frame" Property="Background" Value="White"/>
-        <Setter TargetName="Frame" Property="BorderBrush" Value="#F0DBE5"/>
-        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+        <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBorder}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
         <Setter TargetName="Frame" Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="5" Opacity=".1" ShadowDepth="1" Color="#263048"/></Setter.Value></Setter>
        </Trigger>
       </ControlTemplate.Triggers>
@@ -132,17 +128,19 @@
       </StackPanel>
       <ControlTemplate.Triggers>
        <Trigger Property="IsChecked" Value="True">
-        <Setter TargetName="Frame" Property="Background" Value="{StaticResource Accent}"/>
-        <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Accent}"/>
+        <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
        </Trigger>
        <Trigger Property="IsChecked" Value="{x:Null}">
-        <Setter TargetName="Frame" Property="Background" Value="{StaticResource Accent}"/>
-        <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Accent}"/>
+        <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
         <Setter TargetName="Tick" Property="Data" Value="M 0 0 L 8 0"/>
        </Trigger>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".62"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -162,7 +160,7 @@
        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -178,7 +176,7 @@
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Opt" Property="Background" Value="#F0F3F9"/></Trigger>
-       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Opt" Property="Background" Value="{StaticResource AccentLight}"/><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Opt" Property="Background" Value="{DynamicResource AccentLight}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -203,13 +201,13 @@
           </Border>
           <ControlTemplate.Triggers>
            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#ADBACD"/></Trigger>
-           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
           </ControlTemplate.Triggers>
          </ControlTemplate>
         </ToggleButton.Template>
        </ToggleButton>
        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                          Margin="12,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                          Margin="10,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
        <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="3" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
         <Border Background="White" BorderThickness="1" BorderBrush="{StaticResource Stroke}" CornerRadius="9" Padding="4"
                 MinWidth="{Binding ActualWidth, ElementName=Switch}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
@@ -219,7 +217,7 @@
       </Grid>
       <ControlTemplate.Triggers>
        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
