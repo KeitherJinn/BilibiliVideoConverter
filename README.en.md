@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English**
 
+[User guide](#user-guide) · [Export MP4](#quick-start) · [Export audio](#export-audio-alone-or-alongside-video) · [Troubleshooting](#troubleshooting)
+
 **[Download v1.3.0 · Windows x64 standalone EXE](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/download/v1.3.0/BilibiliVideoConverter.exe)** · [Release notes and SHA-256](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/tag/v1.3.0)
 
 **Windows x64 desktop app · 1.3.0**   Export downloaded Bilibili cache files or local media to MP4, MKV, original audio, M4A, FLAC, WAV, ALAC, or MP3. You can export a video and a separate audio file together. The app supports [finding exports by title](#find-exports-by-title), [strict lossless mode](#strict-lossless), [per-track SHA-256 checks](#read-a-verification-report), Simplified Chinese and English. It processes media locally and needs no account or network connection at runtime.
@@ -10,21 +12,59 @@
 
 If you cloned the [GitHub repository](https://github.com/KeitherJinn/BilibiliVideoConverter), start with [Build from source](#build-from-source). Git excludes the generated `dist` and `tools` directories.
 
-## Quick start
+## User guide
 
-1. Run `BilibiliVideoConverter.exe`. File properties under Details show the version. The published executable includes the .NET runtime, FFmpeg, and FFprobe. The first launch extracts the bundled files to your temporary directory. To switch to English, choose **English** from the **简体中文** menu in the top bar.
-2. Above the queue on the left, click the path or **Change** under **Bilibili source**. Use the Windows folder picker to select any folder containing downloaded videos or M4S files. The default is `bilibili` under your Windows Videos folder.
-3. Review the title, duration, and tracks. Click the pencil to rename an item or switch tracks. You can also drag in files or folders. Drop either M4S track to include matching tracks from its folder.
-4. Select **Video**, **Audio**, or **Both**, then choose the formats. The initial settings are MP4 and MP3 at 320 kbps CBR, verification on and strict mode off. Choose **Original audio** to preserve the source soundtrack.
-5. Under **Save to** on the right, click the path or folder icon to choose an output folder. The default is `BilibiliVideoConverter` under your Windows Videos folder. Click **Export**, then **Open folder** to see the files or **Report** on an item to review its checks.
+Cache the video in the Bilibili app for Windows, then export it with BilibiliVideoConverter. The converter reads the local cache without asking you to sign in or paste a video URL. If you already know where Bilibili saves your downloads, skip to [choosing folders](#source-and-output-folders).
+
+### Cache a video in the Bilibili app
+
+1. Open the video in the Bilibili Windows app and click **缓存** (Cache) on the playback page.
+2. In **离线缓存** (Offline cache), choose the resolution you want to keep under **当前画质** (Video quality). Select the episodes or parts you want, then click **下载** (Download).
+3. Go to **我的** (My library) → **离线缓存** and wait for the video to appear under **已缓存视频** (Cached videos).
+4. Click the settings icon at the bottom left. Under **下载设置** (Download settings), note the path shown for **视频离线缓存目录** (Offline video folder). Menu locations may vary by client version.
 
 ### Source and output folders
 
-The app remembers the two locations independently. Changing the source affects only the converter's scan. Your Bilibili client's download settings stay the same.
+Run `BilibiliVideoConverter.exe`. It includes the .NET runtime, FFmpeg and FFprobe, which it extracts to a local temporary folder on first launch. To switch the converter to English, open the **简体中文** menu in the top bar and choose **English**.
 
-- **Automatic scan.** The app scans the source folder and its subfolders at startup. After downloading another video, press **F5** in the app to rescan.
-- **Switching folders.** You can also change the source from **Add media**. The queue updates to reflect the new source and keeps other items you added manually.
-- **One-time additions.** To convert a few extra files, use **Add media** or drag them into the queue. You can leave the source folder unchanged.
+| Where to click in the converter | Which folder to choose | Default location |
+| --- | --- | --- |
+| **Bilibili source** on the left | Click **Change** and select the **offline video folder** from the Bilibili settings. The converter scans its subfolders automatically. | `bilibili` under Windows Videos |
+| **Save to** on the right | Click the path or folder icon and choose a folder for your **finished exports**. A separate folder keeps exports apart from the cache. | `BilibiliVideoConverter` under Windows Videos |
+
+The converter remembers both folders and scans the source at startup. Changing the source leaves Bilibili's download settings unchanged. If the converter is already open when a download finishes, click **Rescan** or press **F5** in the main window. You can also use **Add media** or drag local videos into the queue.
+
+### Quick start
+
+**Try exporting one MP4 with sound.**
+
+1. In the **Queue** on the left, select **All** and check only the video you want. The converter detects the title and pairs the video and audio tracks. Check the title, duration and audio details. To rename the export or switch soundtracks, click the pencil on that row, change **Export name** or **Audio track**, then click **OK**.
+2. Under **Export settings** on the right, choose **Video** → **MP4**. The MP4 includes the selected audio track. The first-run default, **Both**, also creates a separate MP3.
+3. Review the filename preview under **Save to**, then click **Export** or press **Ctrl+Enter**. For a batch, the converter processes only checked items in the current filtered view.
+4. When you see **Export complete**, click **Open folder** to find the result. Click **Report** on the row to [check each track](#read-a-verification-report).
+
+### Export audio alone or alongside video
+
+Choose one of these options in step 2 of the [quick start](#quick-start), then preview the filenames and click **Export**. These examples use an H.264 video titled “City Lights” with AAC audio and the default filename template.
+
+| What you want | Export settings | Files you get |
+| --- | --- | --- |
+| One video with sound | **Video** → MP4 | `City Lights.mp4` |
+| MP3 only | Turn off **Strict lossless**. Choose **Audio** → MP3. Under **MP3 quality**, try **Fixed (CBR)** → 320 kbps. | `City Lights.mp3` |
+| The original soundtrack only | **Audio** → **Original audio** | `City Lights.m4a` |
+| Video and a separate MP3 | Turn off **Strict lossless**. Choose **Both** → MP4 + MP3. | `City Lights.mp4` and `City Lights.mp3` |
+| Video and separate audio without re-encoding | **Both** → MP4 + **Original audio**. Enable [Strict lossless](#strict-lossless). | `City Lights.mp4` and `City Lights.m4a` |
+
+**Encoding to MP3 loses some audio detail.** To keep the original soundtrack, choose **Original audio**. The converter picks the [file format](#choose-a-format) based on the source audio codec.
+
+### Troubleshooting
+
+- **New video missing from the queue?** Confirm the download has finished in Bilibili. Check that **Bilibili source** matches **视频离线缓存目录**, then select **All** and press **F5** in the converter.
+- **Button says “Check export settings”?** Read the message on the right. If MP4 cannot hold a selected track in strict mode, try MKV. To convert AAC to MP3, turn off **Strict lossless** and select MP3.
+- **Already have the audio and need just the missing video?** Under **Save to**, choose the folder containing the audio. Select **Both** and the matching formats. Press **Ctrl+D** for a [deep check](#deep-check-and-fill-missing-files), enable **Fill missing only**, then click **Check and fill**. If the audio passes verification, the converter creates just the video.
+- **Can't find an earlier export?** Press **Ctrl+F** to [search the current output folder by title](#find-exports-by-title). If you changed folders, press **Ctrl+H** to open [export history](#export-history-and-privacy), find the record and click **Show in folder**.
+
+## Manage the queue and exports
 
 ### Find exports by title
 
