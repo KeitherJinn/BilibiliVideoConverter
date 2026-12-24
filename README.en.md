@@ -2,15 +2,17 @@
 
 [简体中文](README.md) · **English**
 
-**[Download v1.1.0 · Windows x64 standalone EXE](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/download/v1.1.0/BilibiliVideoConverter.exe)** · [Release notes and SHA-256](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/tag/v1.1.0)
+**[Download v1.3.0 · Windows x64 standalone EXE](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/download/v1.3.0/BilibiliVideoConverter.exe)** · [Release notes and SHA-256](https://github.com/KeitherJinn/BilibiliVideoConverter/releases/tag/v1.3.0)
 
-**Windows x64 desktop app · 1.1**   Export downloaded Bilibili cache files or local media to MP4, MKV, original audio, M4A, FLAC, WAV, ALAC, or MP3. You can export a video and a separate audio file together. The app supports [strict lossless mode](#strict-lossless), [per-track SHA-256 checks](#read-a-verification-report), Simplified Chinese and English. It processes media locally and needs no account or network connection at runtime.
+**Windows x64 desktop app · 1.3.0**   Export downloaded Bilibili cache files or local media to MP4, MKV, original audio, M4A, FLAC, WAV, ALAC, or MP3. You can export a video and a separate audio file together. The app supports [finding exports by title](#find-exports-by-title), [strict lossless mode](#strict-lossless), [per-track SHA-256 checks](#read-a-verification-report), Simplified Chinese and English. It processes media locally and needs no account or network connection at runtime.
+
+**New in v1.3.0**  Press **Ctrl+D** to [check for duplicates](#deep-check-and-fill-missing-files). Enable **Fill missing only** to reuse verified files. Press **Ctrl+H** to open [export history](#export-history-and-privacy). This version also adds naming templates, hardware encoding, queue filters and dark mode.
 
 If you cloned the [GitHub repository](https://github.com/KeitherJinn/BilibiliVideoConverter), start with [Build from source](#build-from-source). Git excludes the generated `dist` and `tools` directories.
 
 ## Quick start
 
-1. Run the downloaded `BilibiliVideoConverter.exe`. If you built the app yourself, find it in `dist`. The published executable includes the .NET runtime, FFmpeg, and FFprobe. The first launch extracts the bundled files to your temporary directory. To switch to English, choose **English** from the **简体中文** menu in the top bar.
+1. Run `BilibiliVideoConverter.exe`. File properties under Details show the version. The published executable includes the .NET runtime, FFmpeg, and FFprobe. The first launch extracts the bundled files to your temporary directory. To switch to English, choose **English** from the **简体中文** menu in the top bar.
 2. Above the queue on the left, click the path or **Change** under **Bilibili source**. Use the Windows folder picker to select any folder containing downloaded videos or M4S files. The default is `bilibili` under your Windows Videos folder.
 3. Review the title, duration, and tracks. Click the pencil to rename an item or switch tracks. You can also drag in files or folders. Drop either M4S track to include matching tracks from its folder.
 4. Select **Video**, **Audio**, or **Both**, then choose the formats. The initial settings are MP4 and MP3 at 320 kbps CBR, verification on and strict mode off. Choose **Original audio** to preserve the source soundtrack.
@@ -24,16 +26,73 @@ The app remembers the two locations independently. Changing the source affects o
 - **Switching folders.** You can also change the source from **Add media**. The queue updates to reflect the new source and keeps other items you added manually.
 - **One-time additions.** To convert a few extra files, use **Add media** or drag them into the queue. You can leave the source folder unchanged.
 
-### Theme and language
+### Find exports by title
 
-The two menus in the top bar let you choose **Blossom pink** or **Sky blue** and **简体中文** or **English**. The defaults are Blossom pink and Simplified Chinese. Changes take effect immediately and persist across launches. Switching languages leaves media titles unchanged. Both menus are temporarily disabled during scans and exports.
+Check **Save to** first. After scanning, editing a title, changing the output folder or finishing an export, the queue flags possible matches for video and standalone audio separately. Click a hint to review file names, match types, sizes and modification times. **Show in folder** selects the file in Explorer. **Deselect this item** unchecks the queue item and preserves the files and verification report.
+
+| Hint | Meaning |
+| --- | --- |
+| Same name | Matches the expected output name, including Windows character substitutions and shortening for long paths. Editing a title keeps the original title as an alternate search term. |
+| Numbered | The name ends with a suffix such as ` (2)`. These digits may also be part of a title. |
+| Similar | Allows differences in spacing, character width, punctuation, common quality tags and minor typos. Distinct numbers such as P1 and P2 and common Chinese episode markers are kept separate. |
+
+Click **Find exports** or press **Ctrl+F**, even with an empty queue. Enter a partial title or space-separated keywords in any order, then filter by video or audio. Clear the field to browse all candidates. Click **Refresh** or press **F5** in the search window after adding or removing files outside the app.
+
+The search checks MP4, MKV and standalone audio files directly inside the current output folder. It skips subfolders, hidden files, temporary exports, empty files and links. Queue hints exclude each item's own inputs. Embedded soundtracks do not count as separate audio files. Quick search uses filenames and extensions and does not store queries. The queue can also suggest template names and historical matches. Only a track check confirms the content.
+
+### Deep check and fill missing files
+
+**Choose the output folder and target formats, then press Ctrl+D.** Deep check examines the entire queue without writing media. It tries matching names first, then other files with the requested extensions in the same folder. This can find renamed exports. A large folder may take time. You can cancel the check.
+
+| Result | Meaning | What Fill missing only does |
+| --- | --- | --- |
+| Orange name or history hint | A possible match needs a content check. | Check the file again before deciding. |
+| Audio verified, video missing | The standalone audio meets the request. | Create only the video. |
+| Video verified, audio missing | The video and its selected soundtrack meet the request. | Create only the separate audio. |
+| Green Verified · Complete | All requested files passed the check. | Reuse them and create no files. |
+| No verified match or damaged file | The media properties, fingerprints or encoding history do not match. | Preserve the existing file and number the new one if necessary. |
+
+**Fill missing only** is off by default. Turn it on to lock SHA-256 verification and change the export button to **Check and fill**. You can go directly to this step without pressing Ctrl+D first. With only Video or Audio selected, the app checks just that output. Turn off Fill missing only to export another copy. Name collisions always preserve existing files.
+
+The check considers the actual container, track count, codec, duration, resolution and applicable sample properties. It compares encoded stream SHA-256 values for copies and target-precision PCM for FLAC, ALAC and WAV conversions. For new MP3, H.264 and AAC encodes the app requires a verified record for the current output folder with matching source and output fingerprints and encoding settings. External encodes and files checked only after export may lack that association. The app exports again in that case. In-memory digest caching lasts for one batch.
+
+**Example**  For nine caches and five existing original M4A files, choose **Both**, **MP4** and **Original audio**, then enable **Strict lossless** and **Fill missing only**. If all five pass, the first run adds nine MP4 and four M4A files. A repeat run adds none. Selecting MP3 instead requires separate MP3 files.
+
+### Export history and privacy
+
+- Press **Ctrl+H** to search by title, original title, BV ID, uploader or path. Separate keywords with spaces. Filter by media type, missing or changed files, or unchecked records. Use **Show in folder**, **Report** and **Verify again** to inspect results. F5 refreshes file status.
+- The local SQLite database at `%LOCALAPPDATA%\BilibiliVideoConverter\history.db` stores a record for each exported file, including its title, source, BV ID, part, uploader, output path, settings, size, timestamps and available track fingerprints. Fill missing only also records verified files it discovers. **Verified on record** refers to a previous check. A matching size and modification time alone cannot confirm that the contents still match.
+- Recording is on by default. Clear **Save local history** to stop new records and automatic history matching. Previously saved entries remain available for review. Forgetting one record or clearing all records requires confirmation and keeps your media. A history error does not discard completed outputs. Keep the database, preferences and test media private.
+- **Copy report** includes filenames by default and omits folders and error details that might contain paths. Select **Include full paths** if needed. Review filenames and fingerprints before sharing.
+
+### Queue, appearance and language
+
+- Select **All**, **Pending**, **Existing**, **Partial** or **Failed** in the counter bar. The filter menu also offers **Video missing**, **Audio missing**, **Possible match** and **No matches**. Before a deep check these counts are estimates for the target formats. **Select all** affects visible items only. Export processes only checked items in the current view. Hidden items keep their selection.
+- F5 keeps your edited titles, selection and track choices when the same tracks are still available. Reports remain attached when the selected source files are unchanged. A missing track deselects the item and prompts you to review it. The queue renders items near the viewport and loads artwork on demand. **Compact** hides covers and technical details.
+- Choose **Light**, **Dark** or **System**, then **Blossom pink** or **Sky blue** and **简体中文** or **English**. The defaults are Light, Blossom pink and Simplified Chinese. Choices persist across launches. Switching languages keeps media titles intact.
+
+### File name templates and excluded folders
+
+Expand **Naming and folders**, insert fields and check the preview. The default is `{title}`. Try `{uploader} - {title} [{bv}] {part}`.
+
+| Field | Value |
+| --- | --- |
+| `{title}` | Detected or edited title |
+| `{uploader}`, `{bv}` | Uploader and BV ID |
+| `{part}`, `{partTitle}` | Part number such as P2 and part title |
+| `{date}` | Local export date in YYYY-MM-DD format |
+
+Use at least one valid field and up to 200 characters. Missing fields are blank. Empty results fall back to the title. The template changes filenames only. Embedded titles retain the selected title. Scans skip a nested output folder by default. If both folders are identical, the app scans M4S files at the root and continues into subfolders. You can still add individual files explicitly. Press F5 after changing **Exclude output folder from scans**.
 
 ### In-app shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+O / Ctrl+I | Add files / add a folder |
-| F5 | Rescan the source folder and its subfolders |
+| Ctrl+F | Find exports or select the search text in a search or history window |
+| Ctrl+D | Deep check the whole queue |
+| Ctrl+H | Open Export history |
+| F5 | Rescan sources or refresh Find exports or Export history |
 | Ctrl+Enter | Start export |
 | F1 | Open help |
 
@@ -62,7 +121,7 @@ The app checks sample rate, channel count, and known surround layouts for stream
 
 ### Read a verification report
 
-**Verify SHA-256** is on by default. In normal mode, you can turn it off to save time. Basic checks still cover codecs, track count, duration and other properties. Select **Report** on a completed item to see the reference and output digests. You can select the hashes or use **Copy report**.
+**Verify SHA-256** is on by default. You can turn it off when Strict lossless and Fill missing only are both off. Basic checks still cover codecs, track count, duration and other properties. Select **Report** on a completed item to see the reference and output digests. You can select the hashes or use **Copy report**.
 
 | Report | What was checked |
 | --- | --- |
@@ -71,7 +130,7 @@ The app checks sample rate, channel count, and known surround layouts for stream
 | Encoded · Decoded | Newly encoded MP3, H.264 and AAC streams are decoded in full. The output stream hash is recorded for future checks. This does not establish source equality. |
 | Unchecked | No hashes were generated. Select **Check files** to run verification. The original files must still be available for stream or PCM comparisons. |
 
-**Verify again** reads the saved files and compares them with the hashes recorded in the current session. Existing references work even if the source cache is gone. A failed recheck leaves files untouched. Reports live in the current queue. Copy a report before exporting the item again, rescanning, removing it, or closing the app. Reports contain local paths, so review them before sharing.
+**Verify again** reads the saved files and compares them with the hashes in the report. Stored reference hashes work even if the source cache is gone. A failed recheck preserves the original files and previous results. History lets you reopen reports across sessions.
 
 ### Quality and compatibility
 
@@ -83,7 +142,9 @@ The app checks sample rate, channel count, and known surround layouts for stream
 | Favor quality over predictable size | Choose VBR. V0 offers the highest quality and V9 favors smaller files. |
 | Set an average MP3 bitrate | Choose ABR and enter any whole number from 8 to 320 kbps. The actual average varies with the audio. |
 
-**MP4.** Supported streams include H.264, HEVC, AV1, VP9, AAC, FLAC, ALAC, and Opus. Your player must support the selected codecs. Stream copy imposes no input bitrate limit. In normal mode the app flags incompatible tracks and converts them to H.264 or AAC. H.264 accepts CRF 0–51 or a target of 1–2,000,000 kbps. AAC accepts 1–4,608 kbps, subject to a limit based on sample rate and channel count. For 48 kHz stereo, the limit is 576 kbps.
+**Hardware encoding**  Expand MP4 settings and choose H.264 quality or target bitrate. The default is CPU (libx264). NVIDIA NVENC, Intel Quick Sync and AMD AMF are available as options. **Test** attempts to encode a few black frames. Support depends on the device, driver and input. If the encoder is unavailable, select CPU. Stream copy, MKV and Strict lossless bypass hardware encoding. Hardware quality values range from 1 to 51. Lower values generally raise quality, but numeric values differ across encoders.
+
+**MP4.** Supported streams include H.264, HEVC, AV1, VP9, AAC, FLAC, ALAC, and Opus. Your player must support the selected codecs. Stream copy imposes no input bitrate limit. In normal mode the app flags incompatible tracks and converts them to H.264 or AAC. CPU H.264 accepts CRF 0–51 or a target of 1–2,000,000 kbps. AAC accepts 1–4,608 kbps, subject to a limit based on sample rate and channel count. For 48 kHz stereo, the limit is 576 kbps.
 
 **MP3.** The 18 CBR settings are 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, and 320 kbps. Some settings require resampling. For example, 144 kbps CBR converts a 48 kHz input to 24 kHz. Multichannel audio is mixed down to stereo. MP3 is lossy and includes speech as well as music. A higher bitrate cannot recover detail already lost in the source.
 
@@ -98,7 +159,7 @@ The app checks sample rate, channel count, and known surround layouts for stream
 
 ## Build from source
 
-The app uses C# 14, .NET 10, WPF and XAML. The core library calls FFprobe for media analysis and FFmpeg for muxing, encoding, and hashing. PowerShell handles building and publishing.
+The app uses C# 14, .NET 10, WPF and XAML. The core library calls FFprobe for media analysis and FFmpeg for muxing, encoding, and hashing. Local history uses `Microsoft.Data.Sqlite`. The first build restores dependencies from NuGet. PowerShell handles building and publishing.
 
 Use Windows x64, PowerShell 7, and Windows `tar.exe` with 7z support. The projects target .NET 10. Use the .NET 10 SDK or a compatible newer SDK. With the .NET 11 SDK, also install the .NET 10 targeting packs and .NET 10 Desktop Runtime for Debug builds. Run the following commands in PowerShell.
 
@@ -126,7 +187,7 @@ The script checks the tools, builds the solution, and publishes `dist\BilibiliVi
 
 1. Use **Visual Studio 2026 (18.x)** with the **.NET desktop development** workload and a [compatible SDK](https://learn.microsoft.com/en-us/dotnet/core/porting/versioning-sdk-msbuild-vs). Visual Studio 2022 does not support targeting .NET 10. Open [BilibiliVideoConverter.slnx](BilibiliVideoConverter.slnx) from the repository root.
 2. In **Solution Explorer**, expand **src**, right-click **BilibiliVideoConverter**, and choose **Set as Startup Project**. Select **Debug** in the toolbar. If shared launch profiles are visible, you can also select `Desktop (WPF)`.
-3. Under **BilibiliVideoConverter.Core**, open [Scanner.cs](src/BilibiliVideoConverter.Core/Scanner.cs#L68). Press **Ctrl+G**, type `68`, and press **Enter** to go to `var issues = new List<ScanIssue>();` in `ScanAsync`. Press **F9** to set a breakpoint. In [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs#L20), set a second breakpoint on line 20, at `options.Validate();` in `ExportAsync`.
+3. In [Scanner.cs](src/BilibiliVideoConverter.Core/Scanner.cs), find `var issues = new List<ScanIssue>();` inside `ScanAsync` and press **F9**. Set another breakpoint at `options.Validate();` inside `ExportAsync` in [Exporter.cs](src/BilibiliVideoConverter.Core/Exporter.cs). To inspect reuse decisions, step through `InspectAsync` and `Compare` in [ExportSession.cs](src/BilibiliVideoConverter.Core/ExportSession.cs).
 4. Press **F5 in Visual Studio**. If the configured source folder exists, the scanner breakpoint should fire at startup. Otherwise, add a local video with **Ctrl+O**. Inspect `inputs` in **Locals**. Press **F10** to step over a line, **F11** to step into a call, or **F5** to continue.
 5. Select a video with audio in the app and click **Export**. At the export breakpoint, inspect `selection.Name`, `options.Kind`, and `options.Directory`. Press **F11** on `options.Validate();` to inspect validation, then **F5** to resume.
 
@@ -163,9 +224,18 @@ pwsh -File .\scripts\Build.ps1 -Test
 pwsh -File .\scripts\Build.ps1 -FullTest
 ```
 
-The first command runs the basic and lossless suites. The second also covers bitrate and sample-rate combinations, multiple formats, and a large synthetic file. Allow at least 2 GB of free space for the full suite. See the [test report in Chinese](TESTS.md).
+The first command runs the basic, lossless and 1.3 feature suites. The second also covers bitrate and sample-rate combinations, multiple formats, and a large synthetic file. Allow at least 2 GB of free space for the full suite. See the [test report in Chinese](TESTS.md).
+
+Use `--upgrade` for the database, duplicate detection, smart fill, naming, excluded folders and local hardware encoders. For `--library`, supply a cache folder and a folder containing matching original audio files. The test copies the audio to an isolated workspace, fills the missing files in Strict lossless mode, then verifies a repeat run creates nothing. Replace both sample paths as needed.
+
+```powershell
+dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --upgrade
+dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --library "D:\Samples\Cache" "D:\Samples\Audio"
+```
 
 Run just the lossless suite with `dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --lossless`. It tests preflight, track selection, PCM comparisons, file replacement, cancellation and read-only rechecks.
+
+Run the title matching suite with `dotnet run -c Release --project tests\BilibiliVideoConverter.Tests -- --titles`. It creates small fixtures inside the test folder only.
 
 For a real-cache test, choose completed pairs that support stream copy into MP4 and MKV, such as H.264 with AAC. The command generates MP4 + MP3, strict MP4 and MKV each paired with the original audio, plus FLAC, WAV and ALAC. It compares hashes and decodes the results. Allow space for these extra audio files.
 

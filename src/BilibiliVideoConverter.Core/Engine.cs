@@ -13,7 +13,7 @@ public sealed class Engine(string toolFolder)
         "-protocol_whitelist", "file,subfile",
         "-format_whitelist", "mov,matroska,avi,flv,asf,mpeg,mpegts,mp3,flac,wav,ogg,aac,ac3,eac3,dts,ape,aiff"
     ];
-    private const string Fields = "stream=index,codec_name,codec_type,duration,start_time,width,height,sample_rate,channels,bit_rate,avg_frame_rate,sample_fmt,bits_per_raw_sample,bits_per_sample,channel_layout:stream_disposition=default,attached_pic:stream_tags=title,language,DURATION:format=duration:format_tags=title";
+    private const string Fields = "stream=index,codec_name,codec_type,duration,start_time,width,height,sample_rate,channels,bit_rate,avg_frame_rate,sample_fmt,bits_per_raw_sample,bits_per_sample,channel_layout:stream_disposition=default,attached_pic:stream_tags=title,language,DURATION:format=duration,format_name:format_tags=title";
 
     public async Task<Probe> ProbeAsync(string path, CancellationToken token)
     {
@@ -60,7 +60,7 @@ public sealed class Engine(string toolFolder)
             }
         }
         if (tracks.Count == 0) throw new InvalidDataException(MediaText.Pick("没有可读的音视频轨道。", "No readable audio or video tracks found."));
-        return new Probe(Names.Title(fmt.Child("tags").Text("title")), tracks);
+        return new Probe(Names.Title(fmt.Child("tags").Text("title")), tracks) { Container = fmt.Text("format_name") };
     }
 
     internal static void AddInput(List<string> args, MediaFile file)

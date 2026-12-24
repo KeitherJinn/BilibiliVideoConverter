@@ -40,7 +40,7 @@ internal static class ReportText
         {
             Transfer.Copy => Pick("直接复制 · 编码数据 SHA-256", "Stream copy · Encoded data SHA-256"),
             Transfer.Pcm => Pick("转码 · 目标精度采样 SHA-256", "Converted · Target PCM SHA-256") + $" ({plan.PcmCodec})",
-            _ => Pick("转码 · 仅记录成品 SHA-256，不与源数据比对", "Encoded · Output SHA-256 only. No source comparison.")
+            _ => Pick("转码 · 成品 SHA-256，不与源数据比对", "Encoded · Output SHA-256. No source comparison.")
         };
         string status = check.OutputHash == null ? Pick("未校验", "Unchecked")
             : check.SourceHash == null ? Pick("解码通过", "Decoded")
@@ -48,22 +48,22 @@ internal static class ReportText
         return new(source.File.Path, heading, method, status, check.SourceHash, check.OutputHash, check.SourceHash != null);
     }
 
-    public static string Format(ExportResult result)
+    public static string Format(ExportResult result, bool includePaths = false)
     {
         var text = new StringBuilder(Summary(result));
         foreach (var file in Sections(result))
         {
-            text.AppendLine().AppendLine().AppendLine(file.Path);
+            text.AppendLine().AppendLine().AppendLine(includePaths ? file.Path : file.Name);
             foreach (var track in file.Tracks)
             {
                 text.AppendLine($"{track.Heading}   ·   {track.Status}");
-                text.AppendLine(Pick("源文件  ", "Source  ") + track.SourcePath);
+                text.AppendLine(Pick("源文件  ", "Source  ") + (includePaths ? track.SourcePath : Path.GetFileName(track.SourcePath)));
                 text.AppendLine(track.Method);
                 if (track.Reference != null) text.AppendLine(Pick("参考值  ", "Reference  ") + track.Reference);
                 if (track.Output != null) text.AppendLine(Pick("输出值  ", "Output     ") + track.Output);
             }
         }
-        if (result.Note.Length > 0) text.AppendLine(result.Note);
+        if (result.Note.Length > 0 && (includePaths || result.Note.IndexOfAny(['/', '\\']) < 0)) text.AppendLine(result.Note);
         return text.ToString().TrimEnd();
     }
 }

@@ -10,6 +10,7 @@ public enum VideoFormat { Mp4, Mkv }
 public enum AudioFormat { Mp3, Original, M4a, Flac, Wav, Alac }
 public enum AudioMode { Cbr, Vbr, Abr }
 public enum VideoMode { Original, Quality, Bitrate }
+public enum VideoEncoder { Software, Nvidia, Intel, Amd }
 
 public sealed record ExportSettings(
     string Directory, OutputKind Kind = OutputKind.Both,
@@ -22,7 +23,10 @@ public sealed record ExportSettings(
     [JsonIgnore] public bool WantsAudio => Kind != OutputKind.Video;
     [JsonIgnore] public bool WantsMp4 => WantsVideo && Container == VideoFormat.Mp4;
     [JsonIgnore] public bool EncodesMp3 => WantsAudio && Sound == AudioFormat.Mp3 && !StrictLossless;
-    [JsonIgnore] public bool CheckHashes => StrictLossless || VerifyHashes;
+    public string NameTemplate { get; init; } = FileNaming.Default;
+    public VideoEncoder Encoder { get; init; }
+    public bool FillMissing { get; init; }
+    [JsonIgnore] public bool CheckHashes => StrictLossless || FillMissing || VerifyHashes;
     public static readonly int[] StandardRates = [320, 256, 224, 192, 160, 144, 128, 112, 96, 80, 64, 56, 48, 40, 32, 24, 16, 8];
 
     public void Validate()
@@ -30,8 +34,11 @@ public sealed record ExportSettings(
         if (string.IsNullOrWhiteSpace(Directory) || !Path.IsPathFullyQualified(Directory))
             throw new ArgumentException(MediaText.Pick("请选择完整的输出文件夹路径。", "Specify a full path for the output folder."));
         if (!Enum.IsDefined(Kind) || !Enum.IsDefined(Mp3Mode) || !Enum.IsDefined(Mp4Mode) ||
-            !Enum.IsDefined(Container) || !Enum.IsDefined(Sound))
+            !Enum.IsDefined(Container) || !Enum.IsDefined(Sound) || !Enum.IsDefined(Encoder))
             throw new ArgumentException(MediaText.Pick("导出选项无效，请重新选择。", "Invalid export settings. Check your selections."));
+        FileNaming.Validate(NameTemplate);
+        if (WantsMp4 && !StrictLossless && Encoder != VideoEncoder.Software && Mp4Mode == VideoMode.Quality && VideoValue == 0)
+            throw new ArgumentException(MediaText.Pick("硬件编码质量范围为 1–51。CRF 0 请选 CPU。", "Hardware quality ranges from 1 to 51. Use CPU for CRF 0."));
         if (EncodesMp3 && Mp3Mode == AudioMode.Cbr && !StandardRates.Contains(Mp3Value))
             throw new ArgumentException(MediaText.Pick("请选择标准的 MP3 固定码率。", "Select a standard MP3 constant bitrate."));
         if (EncodesMp3 && Mp3Mode == AudioMode.Abr && Mp3Value is < 8 or > 320)
@@ -130,10 +137,17 @@ public sealed record Track(MediaFile File, int Index, bool Video, string Codec, 
     }
 }
 
-public sealed record Probe(string Title, IReadOnlyList<Track> Tracks);
+public sealed record Probe(string Title, IReadOnlyList<Track> Tracks)
+{
+    public string Container { get; init; } = "";
+}
 public sealed record MediaItem(string Key, string Title, string Source, bool IsCache, IReadOnlyList<Track> Videos,
     IReadOnlyList<Track> Audios, string? Cover = null)
 {
+    public string BvId { get; init; } = "";
+    public string Uploader { get; init; } = "";
+    public string Part { get; init; } = "";
+    public string PartTitle { get; init; } = "";
     public double Duration => Math.Max(Videos.FirstOrDefault()?.Duration ?? 0, Audios.FirstOrDefault()?.Duration ?? 0);
     public long Size => Videos.Concat(Audios).Select(t => t.File).Distinct().Sum(f => f.Size);
     public string FileStem => Names.Clean(Title);
@@ -188,10 +202,19 @@ public static class Names
         if (string.IsNullOrWhiteSpace(name)) return "未命名";
         return Reserved.Contains(name.Split('.')[0].TrimEnd()) ? "_" + name : name;
     }
+    public static string ExportStem(string title, string directory) =>
+        Clean(title, Math.Clamp(240 - Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)).Length - 12, 16, 200));
+
     public static string Clock(double seconds)
     {
         var t = TimeSpan.FromSeconds(Math.Round(Math.Max(0, seconds)));
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes:00}:{t.Seconds:00}";
     }
-    public static string Bytes(long bytes) => bytes >= 1L << 30 ? $"{bytes / 1073741824d:0.##} GB" : $"{bytes / 1048576d:0.##} MB";
+    public static string Bytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1048576 => $"{bytes / 1024d:0.##} KB",
+        < 1073741824 => $"{bytes / 1048576d:0.##} MB",
+        _ => $"{bytes / 1073741824d:0.##} GB"
+    };
 }

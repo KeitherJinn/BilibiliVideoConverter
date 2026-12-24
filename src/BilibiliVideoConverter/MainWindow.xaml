@@ -15,18 +15,18 @@
   </Style>
   <Style x:Key="TrackAction" TargetType="Button" BasedOn="{StaticResource Plain}">
    <Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/>
-   <Setter Property="Padding" Value="0"/><Setter Property="Foreground" Value="{StaticResource Muted}"/>
+   <Setter Property="Padding" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/>
   </Style>
   <DataTemplate DataType="{x:Type local:QueueRow}">
-   <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="15,15,11,14">
+   <Border x:Name="MediaCard" Style="{StaticResource Card}" Margin="0,0,3,9" Padding="14,13,10,13">
     <Grid>
      <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
      </Grid.ColumnDefinitions>
      <CheckBox IsChecked="{Binding Selected,Mode=TwoWay}" Padding="0" Margin="0,0,13,0" AutomationProperties.Name="{Binding Name}"/>
-     <Grid Width="128" Height="80" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,15,0">
-      <Border Background="#DFE6F2" CornerRadius="8">
-       <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" FontSize="27" Foreground="#697FA4"/>
+     <Grid x:Name="CoverGrid" Width="128" Height="80" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,15,0">
+      <Border Background="{DynamicResource Cover}" CornerRadius="8">
+       <TextBlock Text="&#xE714;" Style="{StaticResource Glyph}" FontSize="27" Foreground="{DynamicResource Muted}"/>
       </Border>
       <Border CornerRadius="8">
        <Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/></Border.Background>
@@ -36,9 +36,9 @@
       </Border>
      </Grid>
      <StackPanel Grid.Column="2" VerticalAlignment="Center">
-      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="20"
+      <TextBlock x:Name="RowTitle" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="20"
                  LineStackingStrategy="BlockLineHeight" MaxHeight="40" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-      <TextBlock Text="{Binding Details}" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="0,6,0,6" ToolTip="{Binding Description}"/>
+      <TextBlock x:Name="Technical" Text="{Binding Details}" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" Margin="0,6,0,6" ToolTip="{Binding Description}"/>
       <DockPanel LastChildFill="True" MinHeight="22">
        <Button DockPanel.Dock="Right" Click="OpenReport" Content="{DynamicResource Ui.Report}"
                Foreground="{DynamicResource Accent}" Height="23" Padding="6,0" FontSize="12" Margin="3,0,0,0">
@@ -55,8 +55,22 @@
        <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{Binding Tone}"/>
        <TextBlock Text="{Binding Status}" Foreground="{Binding Tone}" FontSize="12" VerticalAlignment="Center" ToolTip="{Binding Extra}" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
+      <Button x:Name="Evidence" Click="ReviewMatches" ToolTip="{Binding MatchTip}" AutomationProperties.Name="{Binding MatchLabel}"
+              HorizontalAlignment="Left" Margin="0,5,0,0" Padding="7,0" Height="25" Background="{Binding EvidenceFill}"
+              Foreground="{Binding EvidenceInk}" BorderBrush="Transparent">
+       <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+         <Setter Property="Visibility" Value="Collapsed"/>
+         <Style.Triggers><DataTrigger Binding="{Binding ShowEvidence}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+        </Style>
+       </Button.Style>
+       <DockPanel>
+        <TextBlock Text="&#xE76C;" DockPanel.Dock="Right" Style="{StaticResource Glyph}" FontSize="10" Margin="6,0,0,0"/>
+        <TextBlock Text="{Binding MatchLabel}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+       </DockPanel>
+      </Button>
      </StackPanel>
-     <StackPanel Grid.Column="3" Margin="5,0,0,0" VerticalAlignment="Center">
+     <StackPanel x:Name="RowActions" Grid.Column="3" Margin="5,0,0,0" VerticalAlignment="Center">
       <Button Click="Edit" Style="{StaticResource TrackAction}" ToolTip="{DynamicResource Ui.EditTracks}" AutomationProperties.Name="{DynamicResource Ui.EditTracks}">
        <TextBlock Style="{StaticResource Glyph}" Text="&#xE70F;" FontSize="14"/>
       </Button>
@@ -66,11 +80,32 @@
      </StackPanel>
     </Grid>
    </Border>
+   <DataTemplate.Triggers>
+    <DataTrigger Binding="{Binding Compact}" Value="True">
+     <Setter TargetName="CoverGrid" Property="Visibility" Value="Collapsed"/>
+     <Setter TargetName="MediaCard" Property="Padding" Value="11,6,7,6"/>
+     <Setter TargetName="MediaCard" Property="Margin" Value="0,0,3,4"/>
+     <Setter TargetName="RowTitle" Property="MaxHeight" Value="20"/>
+     <Setter TargetName="RowTitle" Property="TextWrapping" Value="NoWrap"/>
+     <Setter TargetName="Technical" Property="Visibility" Value="Collapsed"/>
+     <Setter TargetName="RowActions" Property="Orientation" Value="Horizontal"/>
+     <Setter TargetName="Evidence" Property="Height" Value="20"/>
+     <Setter TargetName="Evidence" Property="Margin" Value="0,1,0,0"/>
+    </DataTrigger>
+   </DataTemplate.Triggers>
   </DataTemplate>
+  <Style x:Key="Counter" TargetType="RadioButton" BasedOn="{StaticResource Format}">
+   <Setter Property="Height" Value="32"/><Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style x:Key="FieldChip" TargetType="Button" BasedOn="{StaticResource Plain}">
+   <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="FontSize" Value="12"/>
+   <Setter Property="Padding" Value="5,0"/><Setter Property="Height" Value="26"/>
+   <EventSetter Event="Click" Handler="InsertField"/>
+  </Style>
  </Window.Resources>
  <Grid x:Name="Shell">
   <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border Background="White" BorderThickness="0,0,0,1" BorderBrush="#E3E8F0" Padding="23,0,12,0">
+  <Border Background="{DynamicResource Surface}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Stroke}" Padding="23,0,12,0">
    <DockPanel LastChildFill="False">
     <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource Brand}">
      <Grid>
@@ -82,7 +117,13 @@
     <TextBlock Text="BilibiliVideoConverter" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="18" Margin="11,0,0,1"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
      <StackPanel Orientation="Horizontal" x:Name="AppearancePicker">
-      <ComboBox x:Name="ThemeBox" Width="142" Height="32" Margin="0,0,9,0" SelectionChanged="AppearanceChanged"
+      <ComboBox x:Name="BrightnessBox" Width="103" Height="32" Margin="0,0,8,0" SelectionChanged="AppearanceChanged"
+                ToolTip="{DynamicResource Ui.Brightness}" AutomationProperties.Name="{DynamicResource Ui.Brightness}">
+       <ComboBoxItem Content="{DynamicResource Ui.Light}"/>
+       <ComboBoxItem Content="{DynamicResource Ui.Night}"/>
+       <ComboBoxItem Content="{DynamicResource Ui.System}"/>
+      </ComboBox>
+      <ComboBox x:Name="ThemeBox" Width="136" Height="32" Margin="0,0,9,0" SelectionChanged="AppearanceChanged"
                 ToolTip="{DynamicResource Ui.Theme}" AutomationProperties.Name="{DynamicResource Ui.Theme}">
        <ComboBox.ItemTemplate>
         <DataTemplate>
@@ -102,14 +143,14 @@
      <Button Style="{StaticResource Plain}" Click="Help" ToolTip="{DynamicResource Ui.HelpTip}" AutomationProperties.Name="{DynamicResource Ui.Help}">
       <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" Style="{StaticResource Glyph}" FontSize="15"/><TextBlock Text="{DynamicResource Ui.Help}" Margin="7,0,0,0"/></StackPanel>
      </Button>
-     <Border Width="1" Background="{StaticResource Stroke}" Height="18" Margin="12,0"/>
+     <Border Width="1" Background="{DynamicResource Stroke}" Height="18" Margin="12,0"/>
      <Button Style="{StaticResource Caption}" Click="Minimize" ToolTip="{DynamicResource Ui.Minimize}" AutomationProperties.Name="{DynamicResource Ui.Minimize}"><TextBlock Text="&#xE921;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
      <Button Style="{StaticResource Caption}" Click="Maximize" ToolTip="{DynamicResource Ui.Maximize}" AutomationProperties.Name="{DynamicResource Ui.Maximize}"><TextBlock x:Name="MaxGlyph" Text="&#xE922;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
      <Button Style="{StaticResource Caption}" Click="CloseWindow" ToolTip="{DynamicResource Ui.Close}" AutomationProperties.Name="{DynamicResource Ui.Close}"><TextBlock Text="&#xE8BB;" Style="{StaticResource Glyph}" FontSize="12"/></Button>
     </StackPanel>
    </DockPanel>
   </Border>
-  <Grid Grid.Row="1" Margin="26,22,26,23">
+  <Grid Grid.Row="1" Margin="23,16,23,16">
    <Grid.ColumnDefinitions>
     <ColumnDefinition Width="*"/><ColumnDefinition Width="23"/><ColumnDefinition Width="344"/>
    </Grid.ColumnDefinitions>
@@ -117,7 +158,7 @@
     <Grid.RowDefinitions>
      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <Grid x:Name="Actions" Margin="0,1,0,11">
+    <Grid x:Name="Actions" Margin="0,1,0,9">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
       <TextBlock Text="{DynamicResource Ui.Queue}" FontWeight="Bold" FontSize="22"/>
       <Border Background="{DynamicResource CountBackground}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center" Margin="10,1,0,0">
@@ -125,6 +166,9 @@
       </Border>
      </StackPanel>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Click="ShowHistory" x:Name="HistoryButton" Margin="0,0,7,0" Padding="10,0" ToolTip="{DynamicResource Ui.HistoryTip}" AutomationProperties.Name="{DynamicResource Ui.History}">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" FontSize="15"/><TextBlock Text="{DynamicResource Ui.History}" Margin="6,0,0,0"/></StackPanel>
+      </Button>
       <Button Click="Rescan" Margin="0,0,9,0" ToolTip="{DynamicResource Ui.RescanTip}" AutomationProperties.Name="{DynamicResource Ui.Rescan}">
        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" FontSize="14"/><TextBlock Text="{DynamicResource Ui.Rescan}" Margin="8,0,0,0"/></StackPanel>
       </Button>
@@ -146,45 +190,94 @@
     </Grid>
     <StackPanel Grid.Row="1">
      <Button x:Name="SourceLocation" Click="ChangeCache" HorizontalContentAlignment="Stretch" Height="43"
-             Background="White" Padding="13,0" Margin="0,1,0,6" AutomationProperties.Name="{DynamicResource Ui.ChooseSource}">
+             Background="{DynamicResource Surface}" Padding="13,0" Margin="0,1,0,6" AutomationProperties.Name="{DynamicResource Ui.ChooseSource}">
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Ui.Change}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" Margin="12,0,0,0"/>
        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" Foreground="{DynamicResource Accent}" FontSize="16"/>
-       <TextBlock Text="{DynamicResource Ui.Source}" Foreground="{StaticResource Ink}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,12,0"/>
-       <Border Width="1" Height="15" Background="{StaticResource Stroke}" Margin="0,0,12,0"/>
-       <TextBlock x:Name="SourceSummary" FontWeight="Normal" Foreground="{StaticResource Gray}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+       <TextBlock Text="{DynamicResource Ui.Source}" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,12,0"/>
+       <Border Width="1" Height="15" Background="{DynamicResource Stroke}" Margin="0,0,12,0"/>
+       <TextBlock x:Name="SourceSummary" FontWeight="Normal" Foreground="{DynamicResource Gray}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       </DockPanel>
      </Button>
-     <DockPanel x:Name="ListTools" Margin="3,0,0,7">
-      <CheckBox x:Name="SelectAll" Click="SelectAllClick" Content="{DynamicResource Ui.SelectAll}" Padding="8,0,0,0"/>
-      <TextBlock x:Name="Summary" Style="{StaticResource Small}" Margin="16,0,0,0"/>
-      <Button x:Name="ClearButton" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Clear}" Click="ClearAll" HorizontalAlignment="Right" ToolTip="{DynamicResource Ui.ClearTip}"/>
+     <StackPanel x:Name="ViewTools">
+      <Border Background="{DynamicResource Tray}" CornerRadius="9" Padding="3" ToolTip="{DynamicResource Ui.FilterTip}">
+       <UniformGrid Columns="5" x:Name="Counters">
+        <RadioButton x:Name="ShowAll" IsChecked="True" Checked="CounterChanged" Tag="0" Style="{StaticResource Counter}"/>
+        <RadioButton x:Name="ShowPending" Checked="CounterChanged" Tag="1" Style="{StaticResource Counter}"/>
+        <RadioButton x:Name="ShowExisting" Checked="CounterChanged" Tag="2" Style="{StaticResource Counter}"/>
+        <RadioButton x:Name="ShowPartial" Checked="CounterChanged" Tag="3" Style="{StaticResource Counter}"/>
+        <RadioButton x:Name="ShowFailed" Checked="CounterChanged" Tag="4" Style="{StaticResource Counter}"/>
+       </UniformGrid>
+      </Border>
+      <DockPanel LastChildFill="False" Margin="0,7,0,0">
+       <ComboBox x:Name="FilterBox" SelectedIndex="0" SelectionChanged="FilterChanged" Width="145" Height="32"
+                 ToolTip="{DynamicResource Ui.FilterTip}" AutomationProperties.Name="{DynamicResource Ui.Filters}">
+        <ComboBoxItem Content="{DynamicResource Ui.All}"/><ComboBoxItem Content="{DynamicResource Ui.Pending}"/>
+        <ComboBoxItem Content="{DynamicResource Ui.Existing}"/><ComboBoxItem Content="{DynamicResource Ui.Partial}"/>
+        <ComboBoxItem Content="{DynamicResource Ui.Failure}"/><ComboBoxItem Content="{DynamicResource Ui.MissingVideo}"/>
+        <ComboBoxItem Content="{DynamicResource Ui.MissingAudio}"/><ComboBoxItem Content="{DynamicResource Ui.Suspect}"/>
+        <ComboBoxItem Content="{DynamicResource Ui.Unmatched}"/>
+       </ComboBox>
+       <CheckBox x:Name="CompactBox" Padding="6,0,0,0" Margin="14,0,0,0" Content="{DynamicResource Ui.Compact}" Click="CompactChanged"/>
+       <Button DockPanel.Dock="Right" x:Name="DeepButton" Click="DeepCheck" Height="32" Padding="10,0" ToolTip="{DynamicResource Ui.AuditTip}" AutomationProperties.Name="{DynamicResource Ui.Audit}">
+        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" FontSize="14" Margin="0,0,6,0"/><TextBlock Text="{DynamicResource Ui.Audit}"/></StackPanel>
+       </Button>
+       <Button x:Name="FindExports" DockPanel.Dock="Right" Click="ReviewMatches" Style="{StaticResource Plain}" Foreground="{DynamicResource Accent}"
+              ToolTip="{DynamicResource Ui.FindTip}" AutomationProperties.Name="{DynamicResource Ui.FindExports}" Margin="0,0,5,0">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" x:Name="FindIcon" FontSize="14" Margin="0,0,6,0"/>
+         <TextBlock Text="{DynamicResource Ui.FindExports}"/>
+        </StackPanel>
+       </Button>
+      </DockPanel>
+     </StackPanel>
+     <DockPanel Margin="3,1,0,3">
+      <Button x:Name="ClearButton" DockPanel.Dock="Right" IsEnabled="{Binding IsEnabled, ElementName=ListTools}" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Clear}" Click="ClearAll" ToolTip="{DynamicResource Ui.ClearTip}"/>
+
+      <DockPanel x:Name="ListTools">
+       <CheckBox x:Name="SelectAll" Click="SelectAllClick" Content="{DynamicResource Ui.SelectAll}" Padding="8,0,0,0"/>
+       <TextBlock x:Name="Summary" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="12,0,5,0"/>
+      </DockPanel>
      </DockPanel>
     </StackPanel>
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" x:Name="QueueScroll">
-     <StackPanel>
-      <ItemsControl x:Name="QueueList" Focusable="False"/>
+    <Grid Grid.Row="2">
+     <ItemsControl x:Name="QueueList" Focusable="False" VirtualizingPanel.IsVirtualizing="True"
+                   VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:QueuePanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.Template>
+       <ControlTemplate TargetType="ItemsControl">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
+         <ItemsPresenter/>
+        </ScrollViewer>
+       </ControlTemplate>
+      </ItemsControl.Template>
+     </ItemsControl>
+     <TextBlock x:Name="FilterEmpty" Text="{DynamicResource Ui.FilterEmpty}" Style="{StaticResource Small}" TextWrapping="Wrap"
+                HorizontalAlignment="Center" Visibility="Collapsed"/>
+     <ScrollViewer x:Name="QueueScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+      <StackPanel>
       <Grid Margin="0,2,0,0" x:Name="DragArea">
-       <Rectangle Stroke="#BCC8DB" StrokeDashArray="5 4" RadiusX="12" RadiusY="12" Fill="#43FFFFFF"/>
+       <Rectangle Stroke="#BCC8DB" StrokeDashArray="5 4" RadiusX="12" RadiusY="12" Fill="{DynamicResource Input}"/>
        <Button Style="{StaticResource Plain}" Height="70" Click="AddFiles" ToolTip="{DynamicResource Ui.AddTip}" x:Name="DropButton" AutomationProperties.Name="{DynamicResource Ui.Browse}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-         <TextBlock Text="&#xE8E5;" Style="{StaticResource Glyph}" FontSize="17" Foreground="{StaticResource Muted}"/>
-         <TextBlock Text="{DynamicResource Ui.Drag}" Foreground="{StaticResource Muted}" Margin="9,0,0,0"/>
+         <TextBlock Text="&#xE8E5;" Style="{StaticResource Glyph}" FontSize="17" Foreground="{DynamicResource Muted}"/>
+         <TextBlock Text="{DynamicResource Ui.Drag}" Foreground="{DynamicResource Muted}" Margin="9,0,0,0"/>
          <TextBlock Text="{DynamicResource Ui.Browse}" Margin="4,0,0,0" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
         </StackPanel>
        </Button>
       </Grid>
       <StackPanel x:Name="EmptyInfo" HorizontalAlignment="Center" Margin="0,24,0,0">
-       <TextBlock Text="{DynamicResource Ui.Empty}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Gray}" FontSize="13"/>
+       <TextBlock Text="{DynamicResource Ui.Empty}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Gray}" FontSize="13"/>
        <Button Style="{StaticResource Plain}" Content="{DynamicResource Ui.ChooseCache}" Click="ChangeCache" Foreground="{DynamicResource Accent}" Margin="0,5,0,0"/>
       </StackPanel>
      </StackPanel>
-    </ScrollViewer>
-    <StackPanel Grid.Row="3" Margin="2,14,0,0">
-     <ProgressBar Name="Bar" Height="5" Maximum="100" Background="#DCE2EE" BorderThickness="0" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" Visibility="Collapsed"/>
+     </ScrollViewer>
+    </Grid>
+    <StackPanel Grid.Row="3" Margin="2,8,0,0">
+     <ProgressBar Name="Bar" Height="5" Maximum="100" Background="{DynamicResource Stroke}" BorderThickness="0" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" Visibility="Collapsed"/>
      <DockPanel LastChildFill="True">
       <Button x:Name="MoreStatus" DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="{DynamicResource Ui.Details}" Click="Detail" Height="25" Visibility="Collapsed"/>
-      <TextBlock x:Name="StatusIcon" Style="{StaticResource Glyph}" Text="&#xE72E;" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0"/>
+      <TextBlock x:Name="StatusIcon" Style="{StaticResource Glyph}" Text="&#xE72E;" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/>
       <TextBlock x:Name="Status" Style="{StaticResource Small}" FontSize="13" Text="{DynamicResource Ui.Private}" TextTrimming="CharacterEllipsis"/>
      </DockPanel>
     </StackPanel>
@@ -198,7 +291,7 @@
      </DockPanel>
      <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
       <StackPanel x:Name="SettingsPanel" Margin="0,0,2,0">
-       <Border CornerRadius="10" Padding="3" Background="#F0F3F8">
+       <Border CornerRadius="10" Padding="3" Background="{DynamicResource Tray}">
         <UniformGrid Columns="3">
          <RadioButton x:Name="VideoOnly" Content="{DynamicResource Ui.VideoOnly}" ToolTip="{DynamicResource Ui.VideoOnlyTip}" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
          <RadioButton x:Name="AudioOnly" Content="{DynamicResource Ui.AudioOnly}" ToolTip="{DynamicResource Ui.AudioOnlyTip}" Style="{StaticResource Format}" GroupName="Mode" Checked="OptionsChanged"/>
@@ -236,19 +329,31 @@
                    ToolTip="{DynamicResource Ui.VerifyTip}" ToolTipService.ShowOnDisabled="True" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
         </DockPanel>
        </Border>
-       <Expander x:Name="VideoPanel" Margin="0,12,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Gray}">
+       <CheckBox x:Name="FillBox" Margin="9,10,0,2" Padding="8,0,0,0" Content="{DynamicResource Ui.Fill}" ToolTip="{DynamicResource Ui.FillTip}"
+                 Checked="OptionsChanged" Unchecked="OptionsChanged" FontWeight="SemiBold"/>
+       <Expander x:Name="VideoPanel" Margin="0,12,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Gray}">
         <Expander.Header><TextBlock x:Name="VideoHeader" VerticalAlignment="Center" Margin="4,0,0,0"/></Expander.Header>
         <StackPanel Margin="0,10,0,2" TextElement.FontWeight="Normal">
         <TextBlock Text="{DynamicResource Ui.Mp4Video}" Style="{StaticResource Label}"/>
         <ComboBox x:Name="VideoModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.VideoCodec}">
          <ComboBoxItem Content="{DynamicResource Ui.CopyVideo}"/>
-         <ComboBoxItem Content="{DynamicResource Ui.VideoCrf}"/>
+         <ComboBoxItem x:Name="QualityChoice" Content="{DynamicResource Ui.VideoCrf}"/>
          <ComboBoxItem Content="{DynamicResource Ui.VideoTarget}"/>
         </ComboBox>
         <DockPanel x:Name="VideoExtra" Margin="0,7,0,0" Visibility="Collapsed">
          <TextBlock DockPanel.Dock="Right" x:Name="VideoUnit" Margin="10,0,2,0" Style="{StaticResource Small}" Text="kbps"/>
          <TextBox x:Name="VideoValue" Text="18" MaxLength="8" TextChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.VideoParameter}"/>
         </DockPanel>
+        <StackPanel x:Name="EncoderPanel" Margin="0,12,0,0">
+         <TextBlock Text="{DynamicResource Ui.Hardware}" Style="{StaticResource Label}"/>
+         <DockPanel>
+          <Button x:Name="TestEncoderButton" DockPanel.Dock="Right" Margin="6,0,0,0" Content="{DynamicResource Ui.TestGpu}" Click="TestEncoder" Padding="10,0"/>
+          <ComboBox x:Name="EncoderBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.Hardware}">
+           <ComboBoxItem Content="{DynamicResource Ui.Cpu}"/><ComboBoxItem Content="NVIDIA NVENC"/><ComboBoxItem Content="Intel Quick Sync"/><ComboBoxItem Content="AMD AMF"/>
+          </ComboBox>
+         </DockPanel>
+         <TextBlock x:Name="GpuState" TextWrapping="Wrap" Style="{StaticResource Small}"/>
+        </StackPanel>
         <TextBlock Text="{DynamicResource Ui.Mp4Audio}" Style="{StaticResource Label}" Margin="0,15,0,8"/>
         <ComboBox x:Name="AacModeBox" SelectedIndex="0" SelectionChanged="OptionsChanged" AutomationProperties.Name="{DynamicResource Ui.Mp4Audio}">
          <ComboBoxItem Content="{DynamicResource Ui.CopyAudio}"/>
@@ -277,27 +382,43 @@
          </Grid>
         </Grid>
        </StackPanel>
-       <Border x:Name="CompatibilityBox" Visibility="Collapsed" Background="#FFF5E5" CornerRadius="7" Padding="10,7" Margin="0,10,0,3">
-        <TextBlock x:Name="Compatibility" TextWrapping="Wrap" FontSize="12" Foreground="#8B5312" LineHeight="18"/>
+       <Expander x:Name="NamingPanel" Header="{DynamicResource Ui.Template}" Margin="0,12,0,0" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Gray}">
+        <StackPanel Margin="0,8,0,0" TextElement.FontWeight="Normal">
+         <TextBox x:Name="TemplateBox" TextChanged="OptionsChanged" MaxLength="200" AutomationProperties.Name="{DynamicResource Ui.Pattern}"/>
+         <WrapPanel Margin="0,4,0,2">
+          <Button Style="{StaticResource FieldChip}" Tag="title" Content="{DynamicResource Ui.InsertTitle}"/>
+          <Button Style="{StaticResource FieldChip}" Tag="uploader" Content="{DynamicResource Ui.Uploader}"/>
+          <Button Style="{StaticResource FieldChip}" Tag="bv" Content="BV"/>
+          <Button Style="{StaticResource FieldChip}" Tag="part" Content="{DynamicResource Ui.Part}"/>
+          <Button Style="{StaticResource FieldChip}" Tag="partTitle" Content="{DynamicResource Ui.PartTitle}"/>
+          <Button Style="{StaticResource FieldChip}" Tag="date" Content="{DynamicResource Ui.Date}"/>
+         </WrapPanel>
+         <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="{DynamicResource Ui.TemplateHint}"/>
+         <TextBlock x:Name="FilePreview" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="55" Margin="0,4,0,9" Foreground="{DynamicResource Accent}"/>
+         <CheckBox x:Name="ExcludeBox" Content="{DynamicResource Ui.Exclude}" Click="ExcludeChanged" Padding="7,0,0,0" Margin="0,4,0,4"/>
+        </StackPanel>
+       </Expander>
+       <Border x:Name="CompatibilityBox" Visibility="Collapsed" Background="{DynamicResource CautionFill}" CornerRadius="7" Padding="10,7" Margin="0,10,0,3">
+        <TextBlock x:Name="Compatibility" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Caution}" LineHeight="18"/>
        </Border>
        <TextBlock x:Name="Hint" Margin="0,9,0,0" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="19"/>
       </StackPanel>
      </ScrollViewer>
      <StackPanel Grid.Row="2" x:Name="OutputPanel">
-       <Border Height="1" Background="#E8ECF2" Margin="0,13,0,10"/>
+       <Border Height="1" Background="{DynamicResource Stroke}" Margin="0,13,0,10"/>
        <DockPanel Margin="0,0,0,6">
         <TextBlock Text="{DynamicResource Ui.Output}" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0"/>
         <Button Click="OpenOutput" Style="{StaticResource Plain}" HorizontalAlignment="Right" Content="{DynamicResource Ui.OpenFolder}" Height="24" Padding="3,0" Foreground="{DynamicResource Accent}"/>
        </DockPanel>
        <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
-        <Button x:Name="OutputLocation" Click="ChooseOutput" Height="38" Background="#FBFCFE" Padding="10,0"
+        <Button x:Name="OutputLocation" Click="ChooseOutput" Height="38" Background="{DynamicResource Input}" Padding="10,0"
                 HorizontalContentAlignment="Stretch" AutomationProperties.Name="{DynamicResource Ui.Output}">
          <TextBlock x:Name="OutputSummary" FontWeight="Normal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         </Button>
         <Button Grid.Column="2" Click="ChooseOutput" Foreground="{DynamicResource Accent}" Padding="0" Height="38" ToolTip="{DynamicResource Ui.ChooseOutput}" AutomationProperties.Name="{DynamicResource Ui.ChooseOutput}"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;"/></Button>
        </Grid>
-       <TextBlock Style="{StaticResource Small}" Text="{DynamicResource Ui.NamingHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+       <TextBlock x:Name="OutputPreview" Style="{StaticResource Small}" Text="{DynamicResource Ui.NamingHint}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/>
      </StackPanel>
      <Button Grid.Row="3" x:Name="ExportButton" Style="{StaticResource Primary}" Click="ExportClick" Margin="0,14,0,0" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{DynamicResource Ui.Export}">
       <StackPanel Orientation="Horizontal">

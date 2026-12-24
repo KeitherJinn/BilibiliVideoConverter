@@ -53,7 +53,7 @@ try {
     dotnet build 'BilibiliVideoConverter.slnx' -c Release
     if ($LASTEXITCODE) {throw 'Build failed.'}
     if ($Test -or $FullTest) {
-        $modes = if ($FullTest) { @('--all-abr','--lossless','--formats','--sample-rates','--large') } else { @('--basic','--lossless') }
+        $modes = if ($FullTest) { @('--all-abr','--lossless','--formats','--sample-rates','--large','--upgrade') } else { @('--basic','--lossless','--upgrade') }
         foreach ($mode in $modes) {
             dotnet run --no-build -c Release --project tests\BilibiliVideoConverter.Tests -- $mode
             if ($LASTEXITCODE) {throw "Tests failed for $mode"}

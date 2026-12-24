@@ -79,8 +79,9 @@ public partial class ReportWindow : Window
 
     private void CopyReport(object sender, RoutedEventArgs e)
     {
-        string text = ReportText.Format(_row.Report!);
-        if (_row.CheckError != null) text = Summary.Text + "\n" + _row.CheckError + "\n\n" + text;
+        bool includePaths = PathsBox.IsChecked == true;
+        string text = ReportText.Format(_row.Report!, includePaths);
+        if (_row.CheckError != null) text = Summary.Text + (includePaths ? "\n" + _row.CheckError : "") + "\n\n" + text;
         try
         {
             Clipboard.SetText(text);

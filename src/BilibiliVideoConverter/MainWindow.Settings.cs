@@ -10,7 +10,7 @@ public partial class MainWindow
     private bool Strict => StrictBox.IsChecked == true;
     private bool Mp4Options => !Strict && Kind != OutputKind.Audio && ContainerBox.SelectedIndex == (int)VideoFormat.Mp4;
     private bool Mp3Options => !Strict && Kind != OutputKind.Video && SoundBox.SelectedIndex == (int)AudioFormat.Mp3;
-    private bool _verifyBeforeStrict = true;
+    private bool _preferredVerify = true;
     private bool _restoreMp3;
 
     private void Apply(ExportSettings spec)
@@ -23,8 +23,12 @@ public partial class MainWindow
         SoundBox.SelectedIndex = (int)spec.Sound;
         StrictBox.IsChecked = spec.StrictLossless;
         VerifyBox.IsChecked = spec.CheckHashes;
-        _verifyBeforeStrict = spec.VerifyHashes;
-        _restoreMp3 = false;
+        _preferredVerify = spec.StrictLossless || spec.FillMissing ? _prefs.PreferredVerify ?? spec.VerifyHashes : spec.VerifyHashes;
+        _restoreMp3 = spec.StrictLossless && _prefs.RestoreMp3;
+        TemplateBox.Text = spec.NameTemplate;
+        FillBox.IsChecked = spec.FillMissing;
+        EncoderBox.SelectedIndex = (int)spec.Encoder;
+        GpuState.Text = "";
         AudioModeBox.SelectedIndex = (int)spec.Mp3Mode;
         AudioRate.SelectedIndex = spec.Mp3Mode == AudioMode.Cbr ? Math.Max(0, Array.IndexOf(ExportSettings.StandardRates, spec.Mp3Value)) : 0;
         AudioQuality.SelectedIndex = spec.Mp3Mode == AudioMode.Vbr ? Math.Clamp(spec.Mp3Value, 0, 9) : 0;
@@ -60,14 +64,37 @@ public partial class MainWindow
         if (Mp4Options && AacModeBox.SelectedIndex == 1 && aac == 0)
             throw new ArgumentException(Pick("AAC 目标码率不能为 0。", "AAC bitrate must be above zero."));
         var result = new ExportSettings(_output, Kind, audio, value, video, quality, aac,
-            (VideoFormat)ContainerBox.SelectedIndex, (AudioFormat)SoundBox.SelectedIndex, Strict, VerifyBox.IsChecked == true);
+            (VideoFormat)ContainerBox.SelectedIndex, (AudioFormat)SoundBox.SelectedIndex, Strict, VerifyBox.IsChecked == true)
+        {
+            NameTemplate = TemplateBox.Text,
+            FillMissing = FillBox.IsChecked == true,
+            Encoder = video == VideoMode.Original ? VideoEncoder.Software : (VideoEncoder)EncoderBox.SelectedIndex
+        };
         result.Validate();
         return result;
     }
 
     private void SaveSettings()
     {
-        try { _prefs.Export = GetSettings(); }
+        try
+        {
+            var spec = GetSettings();
+            // Retain inactive controls when toggling Strict lossless, MKV or audio only.
+            int mp3 = spec.Mp3Mode == AudioMode.Abr && int.TryParse(AbrValue.Text, out int n) && n is >= 8 and <= 320
+                ? n : spec.Mp3Value;
+            int video = _lastVideo == 2 ? 8000 : 18;
+            if (int.TryParse(VideoValue.Text, out int v) && (_lastVideo == 2 ? v is >= 1 and <= 2_000_000 : v is >= 0 and <= 51))
+                video = v;
+            if (_lastVideo == 1 && EncoderBox.SelectedIndex > 0 && video == 0) video = 18;
+            int aac = AacModeBox.SelectedIndex == 1 && int.TryParse(AacValue.Text, out int a) && a is >= 1 and <= 4608 ? a : 0;
+            _prefs.Export = spec with
+            {
+                Mp3Value = mp3, Mp4Mode = (VideoMode)_lastVideo, VideoValue = video,
+                AacKbps = aac, Encoder = (VideoEncoder)EncoderBox.SelectedIndex
+            };
+            _prefs.RestoreMp3 = _restoreMp3;
+            _prefs.PreferredVerify = spec.StrictLossless || spec.FillMissing ? _preferredVerify : null;
+        }
         catch (ArgumentException) { _prefs.Export = _prefs.Export with { Directory = _output }; }
         _prefs.Save();
     }
@@ -76,22 +103,23 @@ public partial class MainWindow
     {
         if (!_ready) return;
         _ready = false;
+        if (sender == VerifyBox && !Strict && FillBox.IsChecked != true)
+            _preferredVerify = VerifyBox.IsChecked == true;
+        if (sender == EncoderBox) GpuState.Text = "";
         if (sender == StrictBox)
         {
             if (Strict)
             {
-                _verifyBeforeStrict = VerifyBox.IsChecked == true;
-                VerifyBox.IsChecked = true;
                 _restoreMp3 = SoundBox.SelectedIndex == (int)AudioFormat.Mp3;
                 if (_restoreMp3) SoundBox.SelectedIndex = (int)AudioFormat.Original;
             }
             else
             {
-                VerifyBox.IsChecked = _verifyBeforeStrict;
                 if (_restoreMp3) SoundBox.SelectedIndex = (int)AudioFormat.Mp3;
                 _restoreMp3 = false;
             }
         }
+        VerifyBox.IsChecked = Strict || FillBox.IsChecked == true || _preferredVerify;
         if (sender == SoundBox) _restoreMp3 = false;
         if (_lastVideo != VideoModeBox.SelectedIndex)
         {
@@ -101,6 +129,7 @@ public partial class MainWindow
         _ready = true;
         RefreshSettings();
         UpdateList();
+        if (sender == TemplateBox && _rows.Count > 0) _ = RefreshTemplateMatchesAsync();
     }
 
     private void RefreshSettings()
@@ -111,14 +140,17 @@ public partial class MainWindow
         VideoColumn.Width = new GridLength(video ? 0.88 : 0, GridUnitType.Star);
         AudioColumn.Width = new GridLength(audio ? 1.12 : 0, GridUnitType.Star);
         FormatGap.Width = new GridLength(video && audio ? 9 : 0);
-        VerifyBox.IsEnabled = !Strict;
+        VerifyBox.IsEnabled = !Strict && FillBox.IsChecked != true;
         VideoPanel.Visibility = Vis(Mp4Options);
         VideoPanel.SetResourceReference(ForegroundProperty, _lastVideo > 0 || AacModeBox.SelectedIndex == 1 ? "Accent" : "Gray");
         VideoHeader.Text = _lastVideo > 0 || AacModeBox.SelectedIndex == 1
             ? Pick("MP4 编码设置 · 已启用转码", "MP4 settings · Encoding on")
             : Pick("MP4 编码设置 · 优先直接封装", "MP4 settings · Prefer stream copy");
         VideoExtra.Visibility = Vis(_lastVideo > 0);
-        VideoUnit.Text = _lastVideo == 1 ? "CRF  (0 – 51)" : "kbps";
+        bool gpu = EncoderBox.SelectedIndex > 0;
+        EncoderPanel.Visibility = Vis(_lastVideo > 0);
+        QualityChoice.SetResourceReference(ContentControl.ContentProperty, gpu ? "Ui.GpuQuality" : "Ui.VideoCrf");
+        VideoUnit.Text = _lastVideo == 1 ? gpu ? "QP  (1 – 51)" : "CRF  (0 – 51)" : "kbps";
         AacExtra.Visibility = Vis(AacModeBox.SelectedIndex == 1);
         AudioPanel.Visibility = Vis(Mp3Options);
         var mode = (AudioMode)AudioModeBox.SelectedIndex;
@@ -129,7 +161,10 @@ public partial class MainWindow
         var hints = new List<string>();
         if (Strict)
             hints.Add(Pick("只复制所选轨道并比对 SHA-256。需要转码或校验失败时停止。", "Copy selected tracks and compare SHA-256. Stop on a required encode or failed check."));
-        if (Mp4Options && _lastVideo == 1) hints.Add(Pick("CRF 越低画质越高，建议 18。", "Lower CRF gives higher quality. Try 18."));
+        if (FillBox.IsChecked == true)
+            hints.Add(Pick("仅复用逐轨核验通过的成品，其他同名文件保留并自动编号。", "Only verified matches are reused. Other files are kept and new names are numbered."));
+        if (Mp4Options && _lastVideo == 1 && gpu) hints.Add(Pick("硬件质量数值越低，画质越高。请先检测编码器。", "Lower values give higher quality. Test the encoder first."));
+        if (Mp4Options && _lastVideo == 1 && !gpu) hints.Add(Pick("CRF 越低画质越高，建议 18。", "Lower CRF gives higher quality. Try 18."));
         if (Mp4Options && _lastVideo == 2) hints.Add(Pick("目标码率按内容浮动，分辨率保持不变。", "Actual bitrate varies. Resolution stays the same."));
         if (Mp4Options && !audio && _lastVideo == 0) hints.Add(Pick("兼容轨道直接复制，其他轨道转为 H.264 或 AAC。", "Compatible tracks are copied. Other tracks are converted to H.264 or AAC."));
         if (Mp4Options && AacModeBox.SelectedIndex == 1) hints.Add(Pick("AAC 上限取决于音轨采样率和声道数。", "The AAC limit depends on sample rate and channel count."));

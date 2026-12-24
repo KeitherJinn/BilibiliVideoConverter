@@ -6,8 +6,11 @@ namespace BilibiliVideoConverter;
 
 internal static class Appearance
 {
-    public static void ApplyTheme(bool blue)
+    public static bool IsDark { get; private set; }
+    public static void ApplyTheme(bool blue, int brightness = 0)
     {
+        IsDark = brightness == 1 || brightness == 2 && SystemDark();
+        bool night = IsDark;
         void Brush(string key, string pinkColor, string blueColor)
         {
             var color = (Color)ColorConverter.ConvertFromString(blue ? blueColor : pinkColor);
@@ -21,7 +24,7 @@ internal static class Appearance
             (Color)ColorConverter.ConvertFromString(blue ? "#008BCC" : "#E01D56"), 60);
         brand.Freeze();
         Application.Current.Resources["Brand"] = brand;
-        Brush("Accent", "#DA3062", "#007EAD");
+        Brush("Accent", "#D32358", "#00759F");
         Brush("AccentLight", "#FFF0F5", "#E2F6FF");
         Brush("AccentBorder", "#F0DBE5", "#A1DFF5");
         Brush("Dark", "#253147", "#00688F");
@@ -30,6 +33,46 @@ internal static class Appearance
         Brush("CountText", "#58677D", "#006990");
         Brush("TagBackground", "#EFF3F9", "#E2F6FF");
         Brush("TagText", "#486080", "#016F96");
+        void Shade(string key, string light, string dark) => Brush(key, night ? dark : light, night ? dark : light);
+        Shade("Ink", "#192338", "#F0F4FC");
+        Shade("Gray", "#58677D", "#C1CDE1");
+        Shade("Muted", "#64738B", "#A6B6D2");
+        Shade("Stroke", "#DEE4EE", "#3C4B63");
+        Shade("Surface", "#FFFFFF", "#1C2738");
+        Shade("Input", "#FBFCFE", "#152032");
+        Shade("Tray", "#F0F3F8", "#121C2D");
+        Shade("Hover", "#E9EDF4", "#30425C");
+        Shade("Cover", "#DFE6F2", "#32425D");
+        Shade("Positive", "#04715A", "#69E2BE");
+        Shade("PositiveFill", "#DCF7EB", "#12463F");
+        Shade("Caution", "#91500B", "#FFD088");
+        Shade("CautionFill", "#FFF3DC", "#48361D");
+        Shade("Failure", "#B52743", "#FF8A9F");
+        Brush("PrimaryFill", "#D32358", "#00759F");
+        if (night)
+        {
+            Brush("Wash", "#101725", "#0E1926");
+            Brush("Accent", "#FF89AD", "#5DD7FF");
+            Brush("AccentLight", "#47263A", "#133C51");
+            Brush("AccentBorder", "#8C455F", "#306B8A");
+            Brush("CountBackground", "#333A52", "#173D55");
+            Brush("CountText", "#E9D7EB", "#A5E8FF");
+            Brush("TagBackground", "#2B3850", "#173D55");
+            Brush("TagText", "#CCDAF1", "#A5E8FF");
+            Brush("Dark", "#9C2D53", "#00688F");
+        }
+    }
+
+    private static bool SystemDark()
+    {
+        try
+        {
+            return Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "AppsUseLightTheme", 1) is 0;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+        { return false; }
     }
 
     public static void ApplyLanguage(bool english)
@@ -44,6 +87,53 @@ internal static class Appearance
         ("EditTracks", "修改名称和轨道", "Edit title and tracks"),
         ("RemoveItem", "从队列移除", "Remove from queue"),
         ("Theme", "主题", "Theme"),
+        ("Brightness", "明暗模式", "Appearance"),
+        ("Light", "浅色", "Light"),
+        ("Night", "深色", "Dark"),
+        ("System", "跟随系统", "System"),
+        ("Compact", "紧凑", "Compact"),
+        ("History", "历史记录", "History"),
+        ("HistoryTitle", "导出历史", "Export history"),
+        ("HistoryTip", "查看本机导出历史与校验记录 (Ctrl+H)", "View local export history and reports (Ctrl+H)"),
+        ("SaveHistory", "在本机保存导出历史", "Save local history"),
+        ("Forget", "移除记录", "Forget"),
+        ("ClearHistory", "清空历史", "Clear history"),
+        ("HistoryHelp", "关闭后停止保存和自动匹配历史，保留已有记录。", "Turn off recording and automatic history matches without removing existing records."),
+        ("KeepFiles", "仅移除历史记录，保留源文件和成品。", "Forgetting records keeps source and exported files."),
+        ("Changed", "缺失或已变化", "Missing or changed"),
+        ("Unverified", "未校验", "Unchecked"),
+        ("HistoryQuery", "搜索标题、BV 号、UP 主或路径", "Search title, BV ID, uploader or path"),
+        ("Audit", "深度查重", "Deep check"),
+        ("AuditTip", "逐轨检查整个队列与当前保存目录中的目标格式，不会写入媒体文件 (Ctrl+D)", "Compare all queue items with the requested formats in the output folder without writing media (Ctrl+D)"),
+        ("Fill", "只补缺失文件", "Fill missing only"),
+        ("FillTip", "导出前按当前规格和 SHA-256 逐轨核对，只生成缺少的文件。", "Check current settings and track hashes before export. Create only missing files."),
+        ("Filters", "队列筛选", "Filter queue"),
+        ("All", "全部", "All"),
+        ("Pending", "待导出", "Pending"),
+        ("Existing", "已存在", "Existing"),
+        ("Partial", "部分导出", "Partial"),
+        ("Failure", "失败", "Failed"),
+        ("MissingVideo", "仅缺视频", "Video missing"),
+        ("MissingAudio", "仅缺音频", "Audio missing"),
+        ("Suspect", "疑似重复", "Possible match"),
+        ("Unmatched", "未导出", "No matches"),
+        ("FilterEmpty", "当前筛选没有结果，切换到「全部」可查看完整队列。", "No results. Select All to see the full queue."),
+        ("FilterTip", "统计按目标格式计算。橙色为文件名推测，深度查重后按内容更新。仅导出筛选结果中勾选的项目。", "Counts use target formats. Orange indicates possible matches pending a deep check. Only visible selected items are exported."),
+        ("Template", "文件命名与目录", "Naming and folders"),
+        ("Pattern", "文件名模板", "File name template"),
+        ("TemplateHint", "点击插入字段，缺失的字段会留空", "Click to insert a field. Missing fields are blank."),
+        ("InsertTitle", "标题", "Title"),
+        ("Uploader", "UP 主", "Uploader"),
+        ("Part", "分 P", "Part"),
+        ("PartTitle", "分 P 标题", "Part title"),
+        ("Date", "日期", "Date"),
+        ("Exclude", "扫描时排除保存目录", "Exclude output folder from scans"),
+        ("Hardware", "H.264 编码器", "H.264 encoder"),
+        ("Cpu", "CPU · 软件编码", "CPU · Software"),
+        ("TestGpu", "检测", "Test"),
+        ("GpuQuality", "H.264 · 硬件质量", "H.264 · Hardware quality"),
+        ("Paths", "复制时含完整路径", "Include full paths"),
+        ("Privacy", "默认只复制文件名。勾选后将包含完整的本机路径。", "Copies file names only by default. Enable to include full local paths."),
         ("Language", "语言 / Language", "Language"),
         ("Pink", "樱花粉", "Blossom pink"),
         ("Blue", "天空蓝", "Sky blue"),
@@ -64,6 +154,15 @@ internal static class Appearance
         ("Source", "B 站源目录", "Bilibili source"),
         ("SelectAll", "全选", "Select all"),
         ("Clear", "清空队列", "Clear queue"),
+        ("FindExports", "查找成品", "Find exports"),
+        ("FindTip", "按标题查找保存位置中的视频和独立音频 (Ctrl+F)", "Find video and audio files in the output folder by title (Ctrl+F)"),
+        ("QueryTitle", "输入标题或关键词", "Search titles or keywords"),
+        ("FileType", "文件类型", "File type"),
+        ("AllFiles", "全部类型", "All types"),
+        ("Refresh", "刷新", "Refresh"),
+        ("Reveal", "定位文件", "Show in folder"),
+        ("Deselect", "取消勾选此项", "Deselect this item"),
+        ("MatchNotice", "仅「已核验」代表内容匹配。文件名和历史只作提示。", "Only verified files passed the content check. Other results are hints."),
         ("ClearTip", "只清除列表，保留源文件和导出结果", "Clear the queue and keep all files"),
         ("AddTip", "添加文件 (Ctrl+O)", "Add files (Ctrl+O)"),
         ("Browse", "选择文件", "browse"),
@@ -116,7 +215,7 @@ internal static class Appearance
         ("Output", "保存位置", "Save to"),
         ("OpenFolder", "打开文件夹", "Open folder"),
         ("ChooseOutput", "选择保存位置", "Choose output folder"),
-        ("NamingHint", "按视频标题命名，重名时自动编号", "Uses the title and numbers duplicate names"),
+        ("NamingHint", "按命名模板保存，重名时自动编号", "Uses the template and numbers duplicate names"),
         ("Export", "开始导出", "Export"),
         ("TitleTracks", "名称与轨道", "Title and tracks"),
         ("ExportName", "导出名称", "Export name"),

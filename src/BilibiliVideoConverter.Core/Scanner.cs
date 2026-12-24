@@ -21,7 +21,7 @@ public sealed partial class Scanner(Engine engine)
     }
     private static bool IsSegment(string file) => string.Equals(Path.GetExtension(file), ".m4s", StringComparison.OrdinalIgnoreCase);
 
-    private static IEnumerable<string> Walk(string root, List<ScanIssue> issues, CancellationToken ct)
+    private static IEnumerable<string> Walk(string root, List<ScanIssue> issues, CancellationToken ct, string? excluded)
     {
         if (File.Exists(root))
         {
@@ -42,6 +42,8 @@ public sealed partial class Scanner(Engine engine)
         while (dirs.TryPop(out var dir))
         {
             ct.ThrowIfCancellationRequested();
+            bool output = excluded != null && Path.TrimEndingDirectorySeparator(dir).Equals(excluded, StringComparison.OrdinalIgnoreCase);
+            if (output && dir != root) continue;
             string[] files;
             try
             {
@@ -56,6 +58,7 @@ public sealed partial class Scanner(Engine engine)
             }
             foreach (var f in files)
             {
+                if (output && !IsSegment(f)) continue;
                 if (Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)
                     && !Path.GetFileName(f).StartsWith(".bvc-", StringComparison.OrdinalIgnoreCase))
                     yield return f;
@@ -63,12 +66,14 @@ public sealed partial class Scanner(Engine engine)
         }
     }
 
-    public async Task<ScanResult> ScanAsync(IEnumerable<string> inputs, CancellationToken ct = default, IProgress<string>? progress = null)
+    public async Task<ScanResult> ScanAsync(IEnumerable<string> inputs, CancellationToken ct = default,
+        IProgress<string>? progress = null, string? excludeOutput = null)
     {
         var issues = new List<ScanIssue>();
         var items = new List<MediaItem>();
+        string? excluded = excludeOutput == null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(excludeOutput));
         var groups = inputs.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase)
-            .SelectMany(p => Walk(p, issues, ct)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(p => Walk(p, issues, ct, excluded)).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .GroupBy(p => IsSegment(p) ? Path.GetDirectoryName(p) + "|" + GroupKey(p) : p, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -114,12 +119,16 @@ public sealed partial class Scanner(Engine engine)
                 issues.Add(new(source, MediaText.Pick("媒体时长比缓存信息短，请确认下载完整。",
                     "The media is shorter than its cache metadata indicates. Check that the download is complete.")));
             string? cover = cache ? new[] { "image.jpg", "cover.jpg", "group.jpg", "cover.png" }.Select(f => Path.Combine(dir, f)).FirstOrDefault(File.Exists) : null;
-            items.Add(new MediaItem(group.Key, title, source, cache, video, audio, cover));
+            items.Add(new MediaItem(group.Key, title, source, cache, video, audio, cover)
+            {
+                BvId = meta.BvId, Uploader = meta.Uploader, Part = meta.Part, PartTitle = meta.PartTitle
+            });
         }
         return new ScanResult(items, issues);
     }
 
-    internal record Info(string Name, string Status, double Duration);
+    internal record Info(string Name, string Status, double Duration, string BvId = "", string Uploader = "",
+        string Part = "", string PartTitle = "");
 
     private static Info ReadCacheInfo(string folder)
     {
@@ -146,7 +155,13 @@ public sealed partial class Scanner(Engine engine)
                 }
                 string status = obj.Text("status").ToLowerInvariant();
                 if (title.Length > 0 || status.Length > 0)
-                    return new Info(Names.Title(title), status, obj.Number("duration"));
+                {
+                    string bv = First(obj.Text("bvid"), obj.Text("bvId"), page.Text("bvid"));
+                    string author = First(obj.Text("uname"), obj.Child("owner").Text("name"), obj.Text("upName"),
+                        obj.Text("author"), obj.Text("owner_name"));
+                    string number = int.TryParse(pageNo, out int value) && value > 0 ? $"P{value}" : Names.Title(pageNo);
+                    return new Info(Names.Title(title), status, obj.Number("duration"), bv, author, number, part);
+                }
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
         }

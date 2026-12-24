@@ -209,6 +209,20 @@ if (args is ["--large"])
     return;
 }
 
+if (args is ["--upgrade"])
+{
+    await UpgradeTests.Run(engine, work, Ffmpeg, Check);
+    Console.WriteLine($"PASS {tests} checks");
+    return;
+}
+
+if (args is ["--library", var sourceDir, var audioDir])
+{
+    await LibraryTests.Run(engine, work, Path.GetFullPath(sourceDir), Path.GetFullPath(audioDir), Check);
+    Console.WriteLine($"PASS {tests} checks");
+    return;
+}
+
 if (args is ["--cache", var cacheDir, var outputDir])
 {
     await VerifyReal(Path.GetFullPath(cacheDir), Path.GetFullPath(outputDir));
@@ -217,6 +231,13 @@ if (args is ["--cache", var cacheDir, var outputDir])
 }
 
 Console.WriteLine(work);
+TitleMatchTests.Run(work, Check);
+if (args is ["--titles"])
+{
+    Console.WriteLine($"PASS {tests} checks");
+    return;
+}
+
 Check(Names.Clean("CON") == "_CON", "reserved name");
 Check(Names.Clean("A/B:乐曲?") == "A／B：乐曲？", "filename safety");
 Check(Names.Clean("  . . ") == "未命名", "empty name");
@@ -262,6 +283,10 @@ Check(second.Mp4!.EndsWith(" (2).mp4") && second.Mp3!.EndsWith(" (2).mp3"), "pai
 var third = await exporter.ExportAsync(selection, original with { Kind = OutputKind.Video, Mp4Mode = VideoMode.Bitrate, VideoValue = 1500 });
 Check(third.Mp4!.EndsWith(" (3).mp4") && third.Mp3 is null, "MP4 only");
 Check((await engine.ProbeAsync(third.Mp4, default)).Tracks.First().Codec == "h264", "mp4 encoder");
+var titleMatches = ExportIndex.Read(target).Match(title);
+Check(titleMatches.Count(m => m.Video) == 3 && titleMatches.Count(m => !m.Video) == 2, "find all real exports by title");
+Check(titleMatches.Select(m => m.Path).ToHashSet().SetEquals([first.Mp4!, first.Mp3!, second.Mp4!, second.Mp3!, third.Mp4!]),
+    "find exact and numbered video/audio exports without unrelated files");
 
 string raw = Path.Combine(work, "含空格, test", "1234");
 Directory.CreateDirectory(raw);

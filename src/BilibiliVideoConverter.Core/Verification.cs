@@ -2,7 +2,11 @@ using static BilibiliVideoConverter.Core.MediaText;
 
 namespace BilibiliVideoConverter.Core;
 
-public sealed record TrackCheck(PlannedTrack Track, int OutputIndex, string? SourceHash = null, string? OutputHash = null);
+public sealed record TrackCheck(PlannedTrack Track, int OutputIndex, string? SourceHash = null, string? OutputHash = null)
+{
+    // For encoded tracks this is a separate source fingerprint, never compared to the output bytes.
+    public string? EncodingInputHash { get; init; }
+}
 public sealed record ExportedFile(string Path, IReadOnlyList<TrackCheck> Tracks);
 
 public sealed record ExportResult(IReadOnlyList<ExportedFile> Files, string Note, bool StrictLossless)
@@ -68,7 +72,18 @@ internal sealed class Verification(Engine engine)
                     throw new InvalidDataException($"{kind} #{check.OutputIndex} · {plan.Codec.ToUpperInvariant()} · SHA-256 " +
                         Pick("不一致", "mismatch") + $"\n{Pick("预期", "Expected")}  {reference}\n{Pick("实际", "Actual")}  {digest}\n{action}");
                 }
-                checks.Add(check with { SourceHash = expected, OutputHash = digest });
+                string? input = check.EncodingInputHash;
+                if (plan.Method == Transfer.Encode && settings != null)
+                {
+                    var inputKey = (plan.Source, (string?)null);
+                    if (!inputs.TryGetValue(inputKey, out input))
+                    {
+                        plan.Source.File.CheckUnchanged();
+                        input = await engine.HashAsync(plan.Source, null, false, token).ConfigureAwait(false);
+                        inputs.Add(inputKey, input);
+                    }
+                }
+                checks.Add(check with { SourceHash = expected, OutputHash = digest, EncodingInputHash = input });
             }
             checkedFiles.Add(file with { Tracks = checks });
         }
@@ -77,7 +92,7 @@ internal sealed class Verification(Engine engine)
         return result with { Files = checkedFiles };
     }
 
-    private static void Validate(PlannedTrack plan, Track? actual, ExportSettings? settings)
+    internal static void Validate(PlannedTrack plan, Track? actual, ExportSettings? settings)
     {
         Track source = plan.Source;
         if (actual == null || actual.Video != source.Video || actual.Codec != plan.Codec)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using static BilibiliVideoConverter.Core.MediaText;
 
@@ -5,8 +6,16 @@ namespace BilibiliVideoConverter.Core;
 
 public sealed class Exporter(Engine engine)
 {
+    private readonly ConcurrentDictionary<VideoEncoder, byte> _available = new();
     public static string? Problem(Selection selection, ExportSettings options) => ExportPlan.Create(selection, options).Problem;
     public static string Note(Selection selection, ExportSettings options) => ExportPlan.Create(selection, options).Note;
+
+    public static (string? Video, string? Audio) Extensions(Selection selection, ExportSettings options)
+    {
+        var files = ExportPlan.Create(selection, options).Files;
+        return (files.FirstOrDefault(f => f.Tracks.Any(t => t.Source.Video))?.Extension,
+            files.FirstOrDefault(f => f.Tracks.All(t => !t.Source.Video))?.Extension);
+    }
 
     public static (string? Problem, string Note, string Formats) Preview(Selection selection, ExportSettings options)
     {
@@ -27,6 +36,14 @@ public sealed class Exporter(Engine engine)
             throw new InvalidDataException(Pick("严格无损模式禁止转码。", "Strict lossless forbids transcoding."));
         var inputs = tracks.Select(t => t.Source.File).Distinct().ToList();
         foreach (var file in inputs) file.CheckUnchanged();
+        string name = FileNaming.Render(selection, options.NameTemplate);
+        if (options.Encoder != VideoEncoder.Software && tracks.Any(t => t.Source.Video && t.Method == Transfer.Encode)
+            && !_available.ContainsKey(options.Encoder))
+        {
+            if (!await VideoEncoding.AvailableAsync(engine, options.Encoder, token).ConfigureAwait(false))
+                throw new InvalidDataException(VideoEncoding.Unavailable(options.Encoder));
+            _available.TryAdd(options.Encoder, 0);
+        }
         string output = Directory.CreateDirectory(options.Directory).FullName;
         string scratch = Path.Combine(output, ".bvc-" + Guid.NewGuid().ToString("N"));
         var args = new List<string>();
@@ -68,7 +85,7 @@ public sealed class Exporter(Engine engine)
                 .ConfigureAwait(false);
             foreach (var file in inputs) file.CheckUnchanged();
             token.ThrowIfCancellationRequested();
-            var result = Commit(output, selection.Name, verified);
+            var result = Commit(output, name, verified);
             progress?.Report(new(1, Pick("完成", "Done")));
             return result;
         }
@@ -105,9 +122,7 @@ public sealed class Exporter(Engine engine)
         switch (track.Codec)
         {
             case "h264":
-                args.AddRange(["-c:v", "libx264", "-preset", "medium", "-threads:v", "0", "-fps_mode:v", "passthrough"]);
-                if (options.Mp4Mode == VideoMode.Bitrate) args.AddRange(["-b:v", options.VideoValue + "k"]);
-                else args.AddRange(["-crf", options.Mp4Mode == VideoMode.Quality ? options.VideoValue.ToString(CultureInfo.InvariantCulture) : "18"]);
+                VideoEncoding.Append(args, options);
                 break;
             case "aac":
                 int kbps = options.AacKbps != 0 ? options.AacKbps : source.Channels switch { 1 => 160, 2 => 320, _ => 512 };
@@ -130,7 +145,7 @@ public sealed class Exporter(Engine engine)
 
     private static ExportResult Commit(string output, string name, ExportResult result)
     {
-        string stem = Names.Clean(name, Math.Clamp(240 - output.Length - 12, 16, 200));
+        string stem = Names.ExportStem(name, output);
         for (int i = 1; i <= 10000; i++)
         {
             string path = Path.Combine(output, stem + (i == 1 ? "" : $" ({i})"));

@@ -7,7 +7,7 @@
   <Style x:Key="Hash" TargetType="TextBox">
    <Setter Property="IsReadOnly" Value="True"/>
    <Setter Property="TextWrapping" Value="Wrap"/>
-   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
    <Setter Property="Background" Value="Transparent"/>
    <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="FontFamily" Value="Consolas"/>
@@ -24,8 +24,10 @@
     </Border>
     <TextBlock x:Name="TitleText" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="18" Margin="0,0,12,0"/>
    </DockPanel>
-   <TextBlock x:Name="Summary" TextWrapping="Wrap" Foreground="{StaticResource Gray}" Margin="0,6,0,0" FontSize="13"/>
-   <TextBlock x:Name="Notice" TextWrapping="Wrap" MaxHeight="85" Visibility="Collapsed" Foreground="#B52743" Margin="0,5,0,0" FontSize="13"/>
+   <TextBlock x:Name="Summary" TextWrapping="Wrap" Foreground="{DynamicResource Gray}" Margin="0,6,0,0" FontSize="13"/>
+   <CheckBox x:Name="PathsBox" Content="{DynamicResource Ui.Paths}" ToolTip="{DynamicResource Ui.Privacy}"
+             Padding="7,0,0,0" Margin="0,9,0,0" FontSize="12"/>
+   <TextBlock x:Name="Notice" TextWrapping="Wrap" MaxHeight="85" Visibility="Collapsed" Foreground="{DynamicResource Failure}" Margin="0,5,0,0" FontSize="13"/>
   </StackPanel>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
    <ItemsControl x:Name="ReportList">
@@ -39,7 +41,7 @@
          <ItemsControl.ItemTemplate>
           <DataTemplate>
            <StackPanel>
-            <Border Height="1" Background="#E8ECF2" Margin="0,12,0,10"/>
+            <Border Height="1" Background="{DynamicResource Stroke}" Margin="0,12,0,10"/>
             <DockPanel>
              <Border DockPanel.Dock="Right" Padding="8,3" CornerRadius="5">
               <Border.Style>
@@ -48,7 +50,7 @@
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource TagText}"/>
                 <Style.Triggers>
                  <DataTrigger Binding="{Binding Matched}" Value="True">
-                  <Setter Property="Background" Value="#DBF6EC"/><Setter Property="TextElement.Foreground" Value="#006E57"/>
+                  <Setter Property="Background" Value="{DynamicResource PositiveFill}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Positive}"/>
                  </DataTrigger>
                 </Style.Triggers>
                </Style>
@@ -91,7 +93,7 @@
   <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,13,0,0">
    <Button x:Name="CopyButton" Click="CopyReport" Content="{DynamicResource Ui.CopyReport}" MinWidth="102"/>
    <Button x:Name="CloseButton" Click="CloseReport" DockPanel.Dock="Right" Content="{DynamicResource Ui.ReportClose}" MinWidth="88" Margin="9,0,0,0" IsCancel="True"/>
-   <Button x:Name="CheckButton" DockPanel.Dock="Right" Click="CheckReport" MinWidth="110" Foreground="White" Background="{DynamicResource Accent}" BorderBrush="Transparent"/>
+   <Button x:Name="CheckButton" DockPanel.Dock="Right" Click="CheckReport" MinWidth="110" Foreground="White" Background="{DynamicResource PrimaryFill}" BorderBrush="Transparent"/>
   </DockPanel>
  </Grid>
 </Window>
